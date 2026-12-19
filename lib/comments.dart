@@ -9,11 +9,13 @@ class CommentsPage extends StatefulWidget {
     required this.api,
     required this.path,
     required this.load,
+    this.reels = false,
   });
 
   final Api api;
   final String path;
   final Future<List<Json>> Function() load;
+  final bool reels;
 
   @override
   State<CommentsPage> createState() => _CommentsPageState();
@@ -23,7 +25,18 @@ class _CommentsPageState extends State<CommentsPage> {
   final draft = TextEditingController();
   late Future<List<Json>> data = widget.load();
   Json? replying;
+  Object? userId;
   bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.reels) {
+      widget.api.get('/auth/me').then<void>((value) {
+        if (mounted) setState(() => userId = object(value)['id']);
+      }, onError: (Object _) {});
+    }
+  }
 
   @override
   void dispose() {
@@ -71,7 +84,7 @@ class _CommentsPageState extends State<CommentsPage> {
   List<Widget> buildComments(
     List<Json> entries, {
     int depth = 0,
-    required List<Json> flattened,
+    List<Json>? flattened,
   }) => [
     for (final comment in entries) ...[
       Padding(
@@ -91,28 +104,63 @@ class _CommentsPageState extends State<CommentsPage> {
               ),
             ],
           ),
-          trailing: IconButton(
-            tooltip: 'Thích bình luận (${label(comment['likesCount'], '0')})',
-            onPressed: busy
-                ? null
-                : () => change(
-                    () => widget.api.call(
-                      'POST',
-                      '/reels/comments/${comment['id']}/like',
-                    ),
+          trailing: widget.reels
+              ? IconButton(
+                  tooltip:
+                      'Thích bình luận (${label(comment['likesCount'], '0')})',
+                  onPressed: busy
+                      ? null
+                      : () => change(
+                          () => widget.api.call(
+                            'POST',
+                            '/reels/comments/${comment['id']}/like',
+                          ),
+                        ),
+                  icon: Icon(
+                    comment['isLiked'] == true
+                        ? Icons.favorite
+                        : Icons.favorite_border,
                   ),
-            icon: Icon(
-              comment['isLiked'] == true
-                  ? Icons.favorite
-                  : Icons.favorite_border,
-            ),
-          ),
+                )
+              : userId != null && object(comment['user'])['id'] == userId
+              ? PopupMenuButton<String>(
+                  enabled: !busy,
+                  onSelected: (action) async {
+                    final path = '/comments/${comment['id']}';
+                    if (action == 'edit') {
+                      final text = await prompt(
+                        context,
+                        'Sửa bình luận',
+                        initial: label(comment['content']),
+                      );
+                      if (text != null && mounted) {
+                        await change(
+                          () => widget.api.call(
+                            'PUT',
+                            path,
+                            body: {'content': text},
+                          ),
+                        );
+                      }
+                    } else if (await confirm(context, 'Xóa bình luận này?') &&
+                        mounted) {
+                      await change(() => widget.api.call('DELETE', path));
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Sửa')),
+                    PopupMenuItem(value: 'delete', child: Text('Xóa')),
+                  ],
+                )
+              : null,
         ),
       ),
       ...buildComments(
-        flattened
-            .where((entry) => entry['parent_comment_id'] == comment['id'])
-            .toList(),
+        flattened == null
+            ? rows(comment['replies'])
+            : flattened
+                  .where((entry) => entry['parent_comment_id'] == comment['id'])
+                  .toList(),
         depth: depth + 1,
         flattened: flattened,
       ),
@@ -141,11 +189,18 @@ class _CommentsPageState extends State<CommentsPage> {
               if (entries.isEmpty) {
                 return const EmptyState('Chưa có bình luận.');
               }
-              final roots = entries
-                  .where((comment) => comment['parent_comment_id'] == null)
-                  .toList();
+              final roots = widget.reels
+                  ? entries
+                        .where(
+                          (comment) => comment['parent_comment_id'] == null,
+                        )
+                        .toList()
+                  : entries;
               return ListView(
-                children: buildComments(roots, flattened: entries),
+                children: buildComments(
+                  roots,
+                  flattened: widget.reels ? entries : null,
+                ),
               );
             },
           ),

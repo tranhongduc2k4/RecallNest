@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'recipes.dart';
 import 'reels.dart';
 import 'ui.dart';
 
@@ -351,6 +352,12 @@ class _SignedInPageState extends State<_SignedInPage> {
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 20),
+          OutlinedButton.icon(
+            onPressed: () => open(context, RecipeCatalogPage(api: widget.api)),
+            icon: const Icon(Icons.restaurant_menu),
+            label: const Text('Mở công thức'),
+          ),
+          const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: () => open(context, ReelsPage(api: widget.api)),
             icon: const Icon(Icons.play_circle_outline),

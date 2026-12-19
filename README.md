@@ -6,8 +6,8 @@ RecallNest là ứng dụng ẩm thực giúp bạn khám phá công thức, lư
 
 - Đăng ký, đăng nhập và đăng xuất.
 - Khôi phục phiên khi mở lại ứng dụng. Token phiên được lưu bằng Flutter Secure Storage.
-
 - Reels có bảng tin vuốt dọc, đăng video, lượt thích, bình luận và trả lời.
+- Xem, đăng và chỉnh sửa công thức, đánh giá theo sao và bình luận.
 
 ## Phạm vi dự án
 
@@ -40,6 +40,8 @@ Khởi động FastAPI trước khi đăng ký hoặc đăng nhập. App mặc �
 Xem hướng dẫn cấu hình API và cơ sở dữ liệu trong [tài liệu backend](backend/README.md). Trang quản trị nằm ở `admin-web/` và dùng `npm ci` cùng `npm run dev` để khởi chạy.
 
 Sau khi đăng nhập, chọn **Mở Reels** để vào bảng tin. Cấu hình Cloudinary trong backend để tải video lên.
+
+Chọn **Mở công thức** sau khi đăng nhập để xem danh sách, đọc chi tiết hoặc đăng công thức. Cấu hình Cloudinary trong backend để tải ảnh công thức.
 
 ## Đóng góp
 

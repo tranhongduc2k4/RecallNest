@@ -11,6 +11,7 @@ typedef Json = Map<String, dynamic>;
 Json object(Object? value) => value is Json ? value : <String, dynamic>{};
 List<Json> rows(Object? value) =>
     value is List ? value.whereType<Json>().toList() : <Json>[];
+List<Object?> items(Object? value) => value is List ? value : const [];
 String label(Object? value, [String fallback = '']) =>
     value == null || value.toString().isEmpty ? fallback : value.toString();
 

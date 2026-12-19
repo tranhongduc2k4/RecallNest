@@ -20,6 +20,15 @@ Future<void> shareText(BuildContext context, String text) async {
   );
 }
 
+String titleOf(Json item) => label(
+  item['title'] ?? item['recipe_name'] ?? item['recipeName'] ?? item['name'],
+  'Công thức',
+);
+
+String imageOf(Json item) => label(
+  item['image'] ?? item['image_url'] ?? item['imageUrl'] ?? item['cover_image'],
+);
+
 String nameOf(Json item) => label(
   item['full_name'] ?? item['name'] ?? item['username'] ?? item['handle'],
   'Đầu bếp',
@@ -75,6 +84,87 @@ Future<bool> perform(
 
 Future<T?> open<T>(BuildContext context, Widget page) =>
     Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
+
+Future<String?> prompt(
+  BuildContext context,
+  String title, {
+  String? initial,
+  String hint = '',
+  String action = 'Lưu',
+}) => showDialog<String>(
+  context: context,
+  builder: (_) =>
+      _TextPrompt(title: title, initial: initial, hint: hint, action: action),
+);
+
+class _TextPrompt extends StatefulWidget {
+  const _TextPrompt({
+    required this.title,
+    this.initial,
+    required this.hint,
+    required this.action,
+  });
+
+  final String title;
+  final String? initial;
+  final String hint;
+  final String action;
+
+  @override
+  State<_TextPrompt> createState() => _TextPromptState();
+}
+
+class _TextPromptState extends State<_TextPrompt> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  void submit() {
+    final text = _controller.text.trim();
+    if (text.isNotEmpty) Navigator.pop(context, text);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      controller: _controller,
+      autofocus: true,
+      decoration: InputDecoration(hintText: widget.hint),
+      onSubmitted: (_) => submit(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Hủy'),
+      ),
+      FilledButton(onPressed: submit, child: Text(widget.action)),
+    ],
+  );
+}
+
+Future<bool> confirm(BuildContext context, String title) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 class EmptyState extends StatelessWidget {
   const EmptyState(
@@ -135,5 +225,64 @@ class Load<T> extends StatelessWidget {
       }
       return builder(snapshot.data as T);
     },
+  );
+}
+
+class RecipeGrid extends StatelessWidget {
+  const RecipeGrid({super.key, required this.recipes, required this.onOpen});
+
+  final List<Json> recipes;
+  final ValueChanged<Json> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    if (recipes.isEmpty) return const EmptyState('Chưa có công thức.');
+    return LayoutBuilder(
+      builder: (context, constraints) => GridView.builder(
+        padding: const EdgeInsets.all(16),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: constraints.maxWidth >= 680 ? 3 : 2,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          mainAxisExtent: 210,
+        ),
+        itemCount: recipes.length,
+        itemBuilder: (context, index) {
+          final recipe = recipes[index];
+          return RecipeCard(recipe: recipe, onTap: () => onOpen(recipe));
+        },
+      ),
+    );
+  }
+}
+
+class RecipeCard extends StatelessWidget {
+  const RecipeCard({super.key, required this.recipe, required this.onTap});
+
+  final Json recipe;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: media(imageOf(recipe))),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              titleOf(recipe),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
