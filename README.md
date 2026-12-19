@@ -2,6 +2,11 @@
 
 RecallNest là ứng dụng ẩm thực giúp bạn khám phá công thức, lưu món yêu thích và tìm món từ nguyên liệu có sẵn. Dự án phát triển từ FoodAIApp với ứng dụng di động được xây dựng lại bằng Flutter.
 
+## Đã triển khai
+
+- Đăng ký, đăng nhập và đăng xuất.
+- Khôi phục phiên khi mở lại ứng dụng. Token phiên được lưu bằng Flutter Secure Storage.
+
 ## Phạm vi dự án
 
 - Khám phá công thức và tìm kiếm đầu bếp.
@@ -27,6 +32,8 @@ Commit khởi tạo thiết lập nền Flutter và tích hợp mã nguồn back
 flutter pub get
 flutter run -d chrome --web-port=8081
 ```
+
+Khởi động FastAPI trước khi đăng ký hoặc đăng nhập. App mặc định kết nối `http://localhost:5000/api` trên web và `http://10.0.2.2:5000/api` trên Android Emulator. Dùng `--dart-define=API_BASE_URL=https://api.example.com/api` để chọn máy chủ khác.
 
 Xem hướng dẫn cấu hình API và cơ sở dữ liệu trong [tài liệu backend](backend/README.md). Trang quản trị nằm ở `admin-web/` và dùng `npm ci` cùng `npm run dev` để khởi chạy.
 
