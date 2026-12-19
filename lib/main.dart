@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'reels.dart';
 import 'ui.dart';
 
 void main() => runApp(const RecallNest());
@@ -76,6 +77,7 @@ class _RecallNestState extends State<RecallNest> {
               }),
             )
           : _SignedInPage(
+              api: api,
               profile: profile,
               onSignOut: () async {
                 await api.signOut();
@@ -296,8 +298,13 @@ class _AuthPageState extends State<AuthPage> {
 }
 
 class _SignedInPage extends StatefulWidget {
-  const _SignedInPage({required this.profile, required this.onSignOut});
+  const _SignedInPage({
+    required this.api,
+    required this.profile,
+    required this.onSignOut,
+  });
 
+  final Api api;
   final Json profile;
   final Future<void> Function() onSignOut;
 
@@ -333,9 +340,23 @@ class _SignedInPageState extends State<_SignedInPage> {
       ],
     ),
     body: Center(
-      child: Text(
-        label(widget.profile['full_name'], label(widget.profile['username'])),
-        style: Theme.of(context).textTheme.headlineSmall,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label(
+              widget.profile['full_name'],
+              label(widget.profile['username']),
+            ),
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: () => open(context, ReelsPage(api: widget.api)),
+            icon: const Icon(Icons.play_circle_outline),
+            label: const Text('Mở Reels'),
+          ),
+        ],
       ),
     ),
   );

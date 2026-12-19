@@ -1,10 +1,51 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
 
 const green = Color(0xff15845b);
 const ink = Color(0xff142a21);
 const canvas = Color(0xfff7f9f6);
+
+Future<void> shareText(BuildContext context, String text) async {
+  final box = context.findRenderObject();
+  final origin = box is RenderBox && box.hasSize
+      ? box.localToGlobal(Offset.zero) & box.size
+      : null;
+  await perform(
+    context,
+    () => SharePlus.instance.share(
+      ShareParams(text: text, sharePositionOrigin: origin),
+    ),
+  );
+}
+
+String nameOf(Json item) => label(
+  item['full_name'] ?? item['name'] ?? item['username'] ?? item['handle'],
+  'Đầu bếp',
+);
+
+Widget media(String url, {IconData placeholder = Icons.restaurant_menu}) {
+  final fallback = ColoredBox(
+    color: const Color(0xffe3eee6),
+    child: Center(child: Icon(placeholder, size: 38, color: green)),
+  );
+  if (url.isEmpty) return fallback;
+  return Image.network(
+    url,
+    fit: BoxFit.cover,
+    width: double.infinity,
+    height: double.infinity,
+    errorBuilder: (_, _, _) => fallback,
+  );
+}
+
+Widget avatar(Json user, {double size = 46}) => ClipOval(
+  child: SizedBox.square(
+    dimension: size,
+    child: media(label(user['avatar']), placeholder: Icons.person_outline),
+  ),
+);
 
 void showError(BuildContext context, Object error) {
   if (!context.mounted) return;
@@ -18,6 +59,22 @@ void showError(BuildContext context, Object error) {
     ),
   );
 }
+
+Future<bool> perform(
+  BuildContext context,
+  Future<Object?> Function() action,
+) async {
+  try {
+    await action();
+    return true;
+  } catch (error) {
+    if (context.mounted) showError(context, error);
+    return false;
+  }
+}
+
+Future<T?> open<T>(BuildContext context, Widget page) =>
+    Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
 
 class EmptyState extends StatelessWidget {
   const EmptyState(

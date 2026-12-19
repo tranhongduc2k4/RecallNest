@@ -4,10 +4,13 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 typedef Json = Map<String, dynamic>;
 
 Json object(Object? value) => value is Json ? value : <String, dynamic>{};
+List<Json> rows(Object? value) =>
+    value is List ? value.whereType<Json>().toList() : <Json>[];
 String label(Object? value, [String fallback = '']) =>
     value == null || value.toString().isEmpty ? fallback : value.toString();
 
@@ -92,6 +95,29 @@ class Api {
       request.body = jsonEncode(body);
     }
     return _send(request, timeout);
+  }
+
+  Future<Object?> upload(
+    String method,
+    String path, {
+    Map<String, String> fields = const {},
+    Map<String, List<XFile>> files = const {},
+  }) async {
+    final request = http.MultipartRequest(method, _uri(path));
+    request.fields.addAll(fields);
+    for (final entry in files.entries) {
+      for (final file in entry.value) {
+        request.files.add(
+          http.MultipartFile(
+            entry.key,
+            file.openRead(),
+            await file.length(),
+            filename: file.name,
+          ),
+        );
+      }
+    }
+    return _send(request, const Duration(minutes: 2));
   }
 
   Future<Object?> _send(
