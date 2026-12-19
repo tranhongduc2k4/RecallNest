@@ -8,6 +8,7 @@ RecallNest là ứng dụng ẩm thực giúp bạn khám phá công thức, lư
 - Khôi phục phiên khi mở lại ứng dụng. Token phiên được lưu bằng Flutter Secure Storage.
 - Reels có bảng tin vuốt dọc, đăng video, lượt thích, bình luận và trả lời.
 - Xem, đăng và chỉnh sửa công thức, đánh giá theo sao và bình luận.
+- Sổ tay, quản lý bộ sưu tập và lưu công thức. Xem hồ sơ đầu bếp, sửa hồ sơ cá nhân và theo dõi.
 
 ## Phạm vi dự án
 
@@ -42,6 +43,8 @@ Xem hướng dẫn cấu hình API và cơ sở dữ liệu trong [tài liệu b
 Sau khi đăng nhập, chọn **Mở Reels** để vào bảng tin. Cấu hình Cloudinary trong backend để tải video lên.
 
 Chọn **Mở công thức** sau khi đăng nhập để xem danh sách, đọc chi tiết hoặc đăng công thức. Cấu hình Cloudinary trong backend để tải ảnh công thức.
+
+Chọn **Mở Sổ tay** để xem công thức đã tạo hoặc đã lưu và quản lý bộ sưu tập. Trong một công thức, chọn **Lưu** để thêm vào bộ sưu tập hoặc chạm vào tên đầu bếp để mở hồ sơ.
 
 ## Đóng góp
 

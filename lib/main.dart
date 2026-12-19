@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'library.dart';
 import 'recipes.dart';
 import 'reels.dart';
 import 'ui.dart';
@@ -315,6 +316,7 @@ class _SignedInPage extends StatefulWidget {
 
 class _SignedInPageState extends State<_SignedInPage> {
   bool signingOut = false;
+  late Json profile = widget.profile;
 
   Future<void> signOut() async {
     if (signingOut) return;
@@ -345,10 +347,7 @@ class _SignedInPageState extends State<_SignedInPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            label(
-              widget.profile['full_name'],
-              label(widget.profile['username']),
-            ),
+            label(profile['full_name'], label(profile['username'])),
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 20),
@@ -356,6 +355,24 @@ class _SignedInPageState extends State<_SignedInPage> {
             onPressed: () => open(context, RecipeCatalogPage(api: widget.api)),
             icon: const Icon(Icons.restaurant_menu),
             label: const Text('Mở công thức'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => open(context, NotebookPage(api: widget.api)),
+            icon: const Icon(Icons.book_outlined),
+            label: const Text('Mở Sổ tay'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => open(
+              context,
+              ProfilePage(
+                api: widget.api,
+                onChanged: (value) => setState(() => profile = value),
+              ),
+            ),
+            icon: const Icon(Icons.person_outline),
+            label: const Text('Hồ sơ của tôi'),
           ),
           const SizedBox(height: 8),
           FilledButton.icon(

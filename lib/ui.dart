@@ -91,10 +91,16 @@ Future<String?> prompt(
   String? initial,
   String hint = '',
   String action = 'Lưu',
+  bool allowEmpty = false,
 }) => showDialog<String>(
   context: context,
-  builder: (_) =>
-      _TextPrompt(title: title, initial: initial, hint: hint, action: action),
+  builder: (_) => _TextPrompt(
+    title: title,
+    initial: initial,
+    hint: hint,
+    action: action,
+    allowEmpty: allowEmpty,
+  ),
 );
 
 class _TextPrompt extends StatefulWidget {
@@ -103,12 +109,14 @@ class _TextPrompt extends StatefulWidget {
     this.initial,
     required this.hint,
     required this.action,
+    required this.allowEmpty,
   });
 
   final String title;
   final String? initial;
   final String hint;
   final String action;
+  final bool allowEmpty;
 
   @override
   State<_TextPrompt> createState() => _TextPromptState();
@@ -119,7 +127,7 @@ class _TextPromptState extends State<_TextPrompt> {
 
   void submit() {
     final text = _controller.text.trim();
-    if (text.isNotEmpty) Navigator.pop(context, text);
+    if (widget.allowEmpty || text.isNotEmpty) Navigator.pop(context, text);
   }
 
   @override

@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';
 import 'comments.dart';
+import 'library.dart';
 import 'ui.dart';
 
 Future<bool?> openRecipe(BuildContext context, Api api, Json recipe) =>
@@ -105,6 +106,8 @@ class _RecipePageState extends State<RecipePage> {
                 leading: avatar(author),
                 title: Text(nameOf(author)),
                 subtitle: Text(label(author['handle'])),
+                onTap: () =>
+                    open(context, ProfilePage(api: api, userId: author['id'])),
                 trailing: author['is_self'] == true
                     ? IconButton(
                         tooltip: 'Chỉnh sửa công thức',
@@ -154,6 +157,14 @@ class _RecipePageState extends State<RecipePage> {
                   onPressed: busy ? null : rate,
                   icon: const Icon(Icons.star_outline),
                   label: Text(label(data['ratings_avg'], '0')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => open(
+                    context,
+                    SaveToCollectionPage(api: api, recipeId: widget.id),
+                  ),
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  label: const Text('Lưu'),
                 ),
                 Builder(
                   builder: (context) => IconButton(
