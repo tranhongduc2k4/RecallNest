@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'explore.dart';
 import 'library.dart';
+import 'recipes.dart';
 import 'reels.dart';
 import 'ui.dart';
 
@@ -318,6 +319,33 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   int tab = 0;
   late Json profile = widget.profile;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!kIsWeb) return;
+    final query = Uri.base.queryParameters;
+    final page = switch (query) {
+      {'recipe': final id} when int.tryParse(id) != null => RecipePage(
+        api: widget.api,
+        id: id,
+      ),
+      {'reel': final id} when int.tryParse(id) != null => ReelsPage(
+        api: widget.api,
+        startsAt: id,
+      ),
+      {'chef': final id} when int.tryParse(id) != null => ProfilePage(
+        api: widget.api,
+        userId: id,
+      ),
+      _ => null,
+    };
+    if (page != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) open(context, page);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

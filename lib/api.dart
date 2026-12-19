@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -39,6 +40,26 @@ class Api {
     }
     final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     return android ? 'http://10.0.2.2:5000/api' : 'http://localhost:5000/api';
+  }
+
+  WebSocketChannel? subscribeToNotifications(Object userId) {
+    final token = _token;
+    if (token == null) return null;
+    const configured = String.fromEnvironment('WS_BASE_URL');
+    final apiUri = Uri.parse(baseUrl);
+    final base = configured.isEmpty
+        ? apiUri
+              .replace(
+                scheme: apiUri.scheme == 'https' ? 'wss' : 'ws',
+                path: apiUri.path.replaceFirst(RegExp(r'/api$'), '/ws'),
+              )
+              .toString()
+        : configured.replaceFirst(RegExp(r'/+$'), '');
+    final channel = WebSocketChannel.connect(
+      Uri.parse('$base/notifications/$userId'),
+    );
+    channel.ready.then<void>((_) => channel.sink.add(token)).ignore();
+    return channel;
   }
 
   Future<Json?> restore() async {

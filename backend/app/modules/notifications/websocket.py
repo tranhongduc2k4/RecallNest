@@ -11,6 +11,9 @@ class ConnectionManager:
 
     async def connect(self, websocket: WebSocket, recipe_id: str):
         await websocket.accept()
+        self.join(websocket, recipe_id)
+
+    def join(self, websocket: WebSocket, recipe_id: str):
         if recipe_id not in self.active_connections:
             self.active_connections[recipe_id] = []
         self.active_connections[recipe_id].append(websocket)

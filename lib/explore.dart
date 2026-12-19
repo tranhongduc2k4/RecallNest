@@ -48,6 +48,16 @@ class _ExplorePageState extends State<ExplorePage> {
         child: Center(child: avatar(widget.profile, size: 38)),
       ),
       title: Text(nameOf(widget.profile)),
+      actions: [
+        IconButton(
+          tooltip: 'Thông báo',
+          onPressed: () => open(
+            context,
+            NotificationsPage(api: api, userId: widget.profile['id']),
+          ),
+          icon: const Icon(Icons.notifications_outlined),
+        ),
+      ],
     ),
     floatingActionButton: FloatingActionButton(
       tooltip: 'Đăng công thức',

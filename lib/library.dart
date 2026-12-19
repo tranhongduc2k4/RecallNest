@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'api.dart';
 import 'recipes.dart';
@@ -555,6 +558,12 @@ class _ProfilePageState extends State<ProfilePage> {
                           },
                     child: const Text('Sửa giới thiệu'),
                   ),
+                  IconButton(
+                    tooltip: 'Cài đặt thông báo',
+                    onPressed: () =>
+                        open(context, NotificationSettingsPage(api: api)),
+                    icon: const Icon(Icons.settings_outlined),
+                  ),
                 ],
               )
             else
@@ -707,6 +716,214 @@ class _PeoplePageState extends State<PeoplePage> {
           ],
         );
       },
+    ),
+  );
+}
+
+class NotificationsPage extends StatefulWidget {
+  const NotificationsPage({super.key, required this.api, required this.userId});
+  final Api api;
+  final Object? userId;
+
+  @override
+  State<NotificationsPage> createState() => _NotificationsPageState();
+}
+
+class _NotificationsPageState extends State<NotificationsPage> {
+  late Future<List<Json>> notifications = fetch();
+  WebSocketChannel? socket;
+  StreamSubscription<Object?>? subscription;
+  bool openingNotification = false;
+  Api get api => widget.api;
+
+  Future<List<Json>> fetch() =>
+      api.get('/notifications', query: {'limit': '100'}).then(rows);
+  void refresh() => setState(() {
+    notifications = fetch();
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.userId case final userId?) {
+      socket = api.subscribeToNotifications(userId);
+      subscription = socket?.stream.listen((_) {
+        if (mounted) refresh();
+      }, onError: (Object _) {});
+    }
+  }
+
+  @override
+  void dispose() {
+    subscription?.cancel();
+    socket?.sink.close();
+    super.dispose();
+  }
+
+  Future<void> mark(Json item, bool read) => api
+      .call(
+        'PUT',
+        '/notifications/${item['id']}/read',
+        query: {'is_read': '$read'},
+      )
+      .then((_) {
+        if (mounted) refresh();
+      });
+
+  Future<void> visit(Json item) async {
+    if (openingNotification) return;
+    openingNotification = true;
+    try {
+      if (item['is_read'] != true) {
+        await perform(context, () => mark(item, true));
+      }
+      if (!mounted) return;
+      final id = item['reference_id'];
+      if (id == null) return;
+      final page = switch (item['reference_type']) {
+        'recipe' ||
+        'comment' ||
+        'recipe_comment' => RecipePage(api: api, id: id),
+        'reel' || 'reel_comment' => ReelsPage(api: api, startsAt: id),
+        'user' => ProfilePage(api: api, userId: id),
+        _ => null,
+      };
+      if (page != null) await open(context, page);
+    } finally {
+      openingNotification = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Thông báo'),
+      actions: [
+        IconButton(
+          tooltip: 'Làm mới',
+          onPressed: refresh,
+          icon: const Icon(Icons.refresh),
+        ),
+        IconButton(
+          tooltip: 'Cài đặt',
+          icon: const Icon(Icons.settings_outlined),
+          onPressed: () => open(context, NotificationSettingsPage(api: api)),
+        ),
+      ],
+    ),
+    body: Load(
+      future: notifications,
+      retry: refresh,
+      builder: (entries) => entries.isEmpty
+          ? const EmptyState('Bạn chưa có thông báo.')
+          : ListView(
+              children: [
+                for (final item in entries)
+                  ListTile(
+                    leading: avatar(object(item['actor'])),
+                    title: Text(label(item['message'])),
+                    tileColor: item['is_read'] == true
+                        ? null
+                        : const Color(0xffe5f3e9),
+                    onTap: () => visit(item),
+                    trailing: PopupMenuButton<String>(
+                      tooltip: 'Tùy chọn thông báo',
+                      onSelected: (action) async {
+                        final success = await perform(
+                          context,
+                          () => action == 'delete'
+                              ? api.call(
+                                  'DELETE',
+                                  '/notifications/${item['id']}',
+                                )
+                              : mark(item, item['is_read'] != true),
+                        );
+                        if (success && mounted && action == 'delete') refresh();
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'read',
+                          child: Text(
+                            item['is_read'] == true
+                                ? 'Đánh dấu chưa đọc'
+                                : 'Đánh dấu đã đọc',
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Xóa'),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+    ),
+  );
+}
+
+class NotificationSettingsPage extends StatefulWidget {
+  const NotificationSettingsPage({super.key, required this.api});
+  final Api api;
+
+  @override
+  State<NotificationSettingsPage> createState() =>
+      _NotificationSettingsPageState();
+}
+
+class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
+  static const path = '/notifications/settings';
+  static const options = {
+    'follow_enabled': 'Người theo dõi mới',
+    'like_enabled': 'Lượt thích',
+    'comment_enabled': 'Bình luận',
+    'rating_enabled': 'Đánh giá',
+    'new_recipe_enabled': 'Công thức mới',
+  };
+  late Future<Json> settings = widget.api.get(path).then(object);
+  bool busy = false;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Cài đặt thông báo')),
+    body: Load(
+      future: settings,
+      retry: () => setState(() {
+        settings = widget.api.get(path).then(object);
+      }),
+      builder: (data) => ListView(
+        children: [
+          for (final option in options.entries)
+            SwitchListTile(
+              title: Text(option.value),
+              value: data[option.key] == true,
+              onChanged: busy
+                  ? null
+                  : (value) async {
+                      setState(() => busy = true);
+                      final success = await perform(
+                        context,
+                        () => widget.api.call(
+                          'PUT',
+                          path,
+                          body: {option.key: value},
+                        ),
+                      );
+                      if (mounted) {
+                        setState(() {
+                          busy = false;
+                          if (success) {
+                            settings = Future.value({
+                              ...data,
+                              option.key: value,
+                            });
+                          }
+                        });
+                      }
+                    },
+            ),
+        ],
+      ),
     ),
   );
 }

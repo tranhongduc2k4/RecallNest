@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -6,6 +7,13 @@ import 'api.dart';
 const green = Color(0xff15845b);
 const ink = Color(0xff142a21);
 const canvas = Color(0xfff7f9f6);
+
+String? shareLink(String kind, Object? id) {
+  const configured = String.fromEnvironment('APP_BASE_URL');
+  if (id == null || (configured.isEmpty && !kIsWeb)) return null;
+  final uri = configured.isEmpty ? Uri.base : Uri.parse(configured);
+  return uri.replace(queryParameters: {kind: '$id'}, fragment: '').toString();
+}
 
 Future<void> shareText(BuildContext context, String text) async {
   final box = context.findRenderObject();

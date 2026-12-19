@@ -6,6 +6,8 @@ import 'package:video_player/video_player.dart';
 
 import 'api.dart';
 import 'comments.dart';
+import 'library.dart';
+import 'recipes.dart';
 import 'ui.dart';
 
 class ReelsPage extends StatefulWidget {
@@ -215,13 +217,15 @@ class _ReelItemState extends State<ReelItem> {
   }
 
   Future<void> visit(Widget page) async {
+    if (viewing) return;
     viewing = true;
-    await updatePlayback();
-    if (!mounted) return;
-    await open(context, page);
-    if (!mounted) return;
-    viewing = false;
-    await updatePlayback();
+    try {
+      await updatePlayback();
+      if (mounted) await open(context, page);
+    } finally {
+      viewing = false;
+      if (mounted) await updatePlayback();
+    }
   }
 
   Future<void> like() async {
@@ -257,6 +261,9 @@ class _ReelItemState extends State<ReelItem> {
     final video = controller;
     final ready = video?.value.isInitialized == true;
     final author = object(reel['author']);
+    final recipe = object(reel['recipe']);
+    final authorId = author['db_id'] ?? author['id'];
+    final recipeId = recipe['id'];
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -307,18 +314,28 @@ class _ReelItemState extends State<ReelItem> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (author.isNotEmpty)
-                Row(
-                  children: [
-                    avatar(author, size: 33),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        nameOf(author),
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white),
+                TextButton(
+                  onPressed: authorId == null
+                      ? null
+                      : () => visit(
+                          ProfilePage(api: widget.api, userId: authorId),
+                        ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.zero,
+                  ),
+                  child: Row(
+                    children: [
+                      avatar(author, size: 33),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          nameOf(author),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               if (label(reel['caption']).isNotEmpty)
                 Text(
@@ -326,6 +343,17 @@ class _ReelItemState extends State<ReelItem> {
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontSize: 16),
+                ),
+              if (recipeId != null)
+                TextButton.icon(
+                  onPressed: () =>
+                      visit(RecipePage(api: widget.api, id: recipeId)),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: const Icon(Icons.restaurant_menu),
+                  label: const Text('Xem công thức'),
                 ),
             ],
           ),
@@ -376,6 +404,7 @@ class _ReelItemState extends State<ReelItem> {
                   CommentsPage(
                     api: widget.api,
                     path: '$path/comments',
+                    reels: true,
                     load: () => widget.api.get('$path/comments').then(rows),
                   ),
                 ),
@@ -390,8 +419,11 @@ class _ReelItemState extends State<ReelItem> {
                   color: Colors.white,
                   onPressed: () => shareText(
                     context,
-                    '${label(reel['caption'])}\n${label(reel['videoUrl'])}'
-                        .trim(),
+                    [
+                      label(reel['caption']),
+                      shareLink('reel', reel['db_id']) ??
+                          label(reel['videoUrl']),
+                    ].where((part) => part.isNotEmpty).join('\n'),
                   ),
                   icon: const Icon(Icons.share_outlined),
                 ),
@@ -405,8 +437,9 @@ class _ReelItemState extends State<ReelItem> {
 }
 
 class ReelUploadPage extends StatefulWidget {
-  const ReelUploadPage({super.key, required this.api});
+  const ReelUploadPage({super.key, required this.api, this.imagePicker});
   final Api api;
+  final ImagePicker? imagePicker;
 
   @override
   State<ReelUploadPage> createState() => _ReelUploadPageState();
@@ -414,6 +447,8 @@ class ReelUploadPage extends StatefulWidget {
 
 class _ReelUploadPageState extends State<ReelUploadPage> {
   final caption = TextEditingController();
+  late final recipes = widget.api.get('/recipes/list').then(rows);
+  String? recipeId;
   XFile? file;
   bool busy = false;
 
@@ -425,7 +460,7 @@ class _ReelUploadPageState extends State<ReelUploadPage> {
 
   Future<void> choose() async {
     try {
-      final selected = await ImagePicker().pickVideo(
+      final selected = await (widget.imagePicker ?? ImagePicker()).pickVideo(
         source: ImageSource.gallery,
       );
       if (selected != null && mounted) setState(() => file = selected);
@@ -448,6 +483,7 @@ class _ReelUploadPageState extends State<ReelUploadPage> {
         },
         fields: {
           if (caption.text.trim().isNotEmpty) 'caption': caption.text.trim(),
+          'recipe_id': ?recipeId,
         },
       ),
     );
@@ -477,6 +513,35 @@ class _ReelUploadPageState extends State<ReelUploadPage> {
           decoration: const InputDecoration(labelText: 'Mô tả video'),
         ),
         const SizedBox(height: 12),
+        FutureBuilder(
+          future: recipes,
+          builder: (context, snapshot) {
+            final entries = snapshot.data ?? [];
+            if (entries.isEmpty) return const SizedBox.shrink();
+            return DropdownButtonFormField<String>(
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Gắn công thức'),
+              items: [
+                const DropdownMenuItem(
+                  value: '',
+                  child: Text('Không gắn công thức'),
+                ),
+                for (final entry in entries)
+                  DropdownMenuItem(
+                    value: label(entry['id']),
+                    child: Text(
+                      titleOf(entry),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: busy
+                  ? null
+                  : (value) =>
+                        setState(() => recipeId = value == '' ? null : value),
+            );
+          },
+        ),
         const SizedBox(height: 12),
         FilledButton(
           onPressed: file == null || busy ? null : upload,

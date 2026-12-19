@@ -169,7 +169,13 @@ class _RecipePageState extends State<RecipePage> {
                 Builder(
                   builder: (context) => IconButton(
                     tooltip: 'Chia sẻ công thức',
-                    onPressed: () => shareText(context, titleOf(data)),
+                    onPressed: () => shareText(
+                      context,
+                      [
+                        titleOf(data),
+                        ?shareLink('recipe', widget.id),
+                      ].join('\n'),
+                    ),
                     icon: const Icon(Icons.share_outlined),
                   ),
                 ),

@@ -1,10 +1,13 @@
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends  # type: ignore
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect  # type: ignore
 from sqlalchemy.orm import Session  # type: ignore
-from typing import List
+from starlette.concurrency import run_in_threadpool
 
 from app.api.dependencies import get_current_user
 from app.core.responses import success_response
 from app.db import get_db
+from app.db.session import SessionLocal
 from app.modules.notifications.schema import NotificationSettingsUpdate
 from app.modules.notifications.service import NotificationService
 from app.modules.notifications.websocket import manager
@@ -14,14 +17,15 @@ router = APIRouter(tags=["WebSockets & Notifications"])
 
 # 1. WS RECIPE DETAIL CONNECTION
 @router.websocket("/ws/recipes/{recipe_id}")
-async def websocket_endpoint(websocket: WebSocket, recipe_id: str):
-    await manager.connect(websocket, recipe_id)
+async def websocket_endpoint(websocket: WebSocket, recipe_id: int):
+    room_id = str(recipe_id)
+    await manager.connect(websocket, room_id)
     try:
         while True:
             # Giữ kết nối mở, chờ nhận dữ liệu từ client nếu có
             data = await websocket.receive_text()
     except WebSocketDisconnect:
-        manager.disconnect(websocket, recipe_id)
+        manager.disconnect(websocket, room_id)
 
 
 # 2. WS GLOBAL FEED CONNECTION
@@ -37,14 +41,40 @@ async def feed_websocket_endpoint(websocket: WebSocket):
 
 
 # 3. WS USER NOTIFICATION CONNECTION
+def _owns_notification_room(token: str, user_id: int) -> bool:
+    with SessionLocal() as db:
+        try:
+            return get_current_user(token=token, db=db).id == user_id
+        except HTTPException:
+            return False
+
+
 @router.websocket("/ws/notifications/{user_id}")
 async def notifications_websocket_endpoint(websocket: WebSocket, user_id: int):
-    room_id = f"USER_NOTIFY_{user_id}"
-    await manager.connect(websocket, room_id)
+    await websocket.accept()
     try:
+        first_message = await asyncio.wait_for(websocket.receive(), timeout=10)
+    except asyncio.TimeoutError:
+        await websocket.close(code=1008)
+        return
+    if first_message["type"] == "websocket.disconnect":
+        return
+    token = first_message.get("text")
+    if not token or not await run_in_threadpool(
+        _owns_notification_room, token, user_id
+    ):
+        await websocket.close(code=1008)
+        return
+
+    room_id = f"USER_NOTIFY_{user_id}"
+    manager.join(websocket, room_id)
+    try:
+        await websocket.send_json({"type": "READY"})
         while True:
-            data = await websocket.receive_text()
+            await websocket.receive_text()
     except WebSocketDisconnect:
+        pass
+    finally:
         manager.disconnect(websocket, room_id)
 
 
