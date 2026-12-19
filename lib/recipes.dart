@@ -516,3 +516,265 @@ class _RecipeCatalogPageState extends State<RecipeCatalogPage> {
     ),
   );
 }
+
+class AiPage extends StatefulWidget {
+  const AiPage({super.key, required this.api, this.imagePicker});
+  final Api api;
+  final ImagePicker? imagePicker;
+
+  @override
+  State<AiPage> createState() => _AiPageState();
+}
+
+class _AiPageState extends State<AiPage> {
+  final input = TextEditingController();
+  late final picker = widget.imagePicker ?? ImagePicker();
+  final List<XFile> images = [];
+  List<Json> recipes = [];
+  bool busy = false;
+  bool hasResult = false;
+  static const maxImages = 5;
+  static const maxImageBytes = 10 * 1024 * 1024;
+  static const timeout = Duration(minutes: 2);
+
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  Future<void> choose({bool camera = false}) async {
+    if (busy) return;
+    if (images.length >= maxImages) {
+      showError(context, const ApiException('Mỗi lần phân tích tối đa 5 ảnh.'));
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      final List<XFile> selected;
+      if (camera) {
+        final file = await picker.pickImage(
+          source: ImageSource.camera,
+          imageQuality: 80,
+        );
+        selected = [?file];
+      } else {
+        selected = await picker.pickMultiImage(imageQuality: 80);
+      }
+      if (!mounted) return;
+      if (images.length + selected.length > maxImages) {
+        showError(
+          context,
+          const ApiException('Mỗi lần phân tích tối đa 5 ảnh.'),
+        );
+        return;
+      }
+      for (final file in selected) {
+        if (await file.length() > maxImageBytes) {
+          if (mounted) {
+            showError(context, const ApiException('Mỗi ảnh tối đa 10 MB.'));
+          }
+          return;
+        }
+      }
+      if (mounted) {
+        setState(() => images.addAll(selected));
+      }
+    } catch (error) {
+      if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> run(Future<List<Json>> Function() task) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final found = await task();
+      if (mounted) {
+        setState(() {
+          recipes = found;
+          hasResult = true;
+        });
+      }
+    } catch (error) {
+      if (mounted) showError(context, error);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  List<String> get ingredients => input.text
+      .split(RegExp(r'[,\n]'))
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
+
+  Future<void> saveRecipe(Json recipe) async {
+    if (busy) return;
+    setState(() => busy = true);
+    final success = await perform(
+      context,
+      () => widget.api.call('POST', '/recipes/save', body: recipe),
+    );
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (success) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Đã lưu vào Sổ tay.')));
+    }
+  }
+
+  Future<void> revise(Json recipe) async {
+    final message = await prompt(
+      context,
+      'Bạn muốn đổi món thế nào?',
+      action: 'Gửi',
+    );
+    if (message == null || !mounted) return;
+    await run(
+      () async => [
+        object(
+          await widget.api.call(
+            'POST',
+            '/ai/chat',
+            body: {
+              'ingredients': rows(recipe['ingredients'])
+                  .map((row) => label(row['name']))
+                  .toList(),
+              'current_recipe': titleOf(recipe),
+              'user_message': message,
+            },
+            timeout: timeout,
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Gợi ý món bằng AI')),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Wrap(
+          spacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: busy ? null : () => choose(camera: true),
+              icon: const Icon(Icons.camera_alt_outlined),
+              label: const Text('Chụp ảnh'),
+            ),
+            OutlinedButton.icon(
+              onPressed: busy ? null : choose,
+              icon: const Icon(Icons.photo_library_outlined),
+              label: const Text('Chọn ảnh'),
+            ),
+          ],
+        ),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final file in images)
+              InputChip(
+                label: Text(file.name),
+                onDeleted: busy
+                    ? null
+                    : () => setState(() => images.remove(file)),
+              ),
+          ],
+        ),
+        if (images.isNotEmpty)
+          FilledButton(
+            onPressed: busy
+                ? null
+                : () => run(
+                    () async => [
+                      object(
+                        await widget.api.upload(
+                          'POST',
+                          '/ai/analyze',
+                          files: {'image_files': List.of(images)},
+                        ),
+                      ),
+                    ],
+                  ),
+            child: const Text('Phân tích ảnh'),
+          ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: input,
+          minLines: 1,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Nguyên liệu, phân cách bằng dấu phẩy hoặc xuống dòng',
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.tonal(
+          onPressed: busy
+              ? null
+              : () {
+                  final values = ingredients;
+                  if (values.isEmpty) {
+                    showError(
+                      context,
+                      const ApiException('Hãy nhập ít nhất một nguyên liệu.'),
+                    );
+                    return;
+                  }
+                  run(
+                    () async => rows(
+                      object(
+                        await widget.api.call(
+                          'POST',
+                          '/ai/search',
+                          body: {'ingredients': values},
+                          timeout: timeout,
+                        ),
+                      )['recipes'],
+                    ),
+                  );
+                },
+          child: const Text('Tìm món từ nguyên liệu'),
+        ),
+        if (busy) const LinearProgressIndicator(),
+        if (hasResult && !busy && recipes.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Text('Chưa có món phù hợp với nguyên liệu đã nhập.'),
+          ),
+        for (final recipe in recipes) ...[
+          _Heading(titleOf(recipe)),
+          if (imageOf(recipe).isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(height: 180, child: media(imageOf(recipe))),
+            ),
+          Text(
+            rows(recipe['ingredients'])
+                .map((item) => label(item['name']))
+                .join(', '),
+          ),
+          for (final (index, step) in items(recipe['instructions']).indexed)
+            ListTile(leading: Text('${index + 1}'), title: Text(label(step))),
+          Wrap(
+            spacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: busy ? null : () => revise(recipe),
+                child: const Text('Đổi món'),
+              ),
+              FilledButton(
+                onPressed: busy ? null : () => saveRecipe(recipe),
+                child: const Text('Lưu vào Sổ tay'),
+              ),
+            ],
+          ),
+        ],
+      ],
+    ),
+  );
+}

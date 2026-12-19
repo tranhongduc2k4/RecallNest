@@ -9,6 +9,7 @@ RecallNest là ứng dụng ẩm thực giúp bạn khám phá công thức, lư
 - Reels có bảng tin vuốt dọc, đăng video, lượt thích, bình luận và trả lời.
 - Xem, đăng và chỉnh sửa công thức, đánh giá theo sao và bình luận.
 - Sổ tay, quản lý bộ sưu tập và lưu công thức. Xem hồ sơ đầu bếp, sửa hồ sơ cá nhân và theo dõi.
+- Gợi ý món bằng AI từ ảnh nguyên liệu hoặc danh sách nhập tay, đổi món và lưu gợi ý vào Sổ tay.
 
 ## Phạm vi dự án
 
@@ -45,6 +46,8 @@ Sau khi đăng nhập, chọn **Mở Reels** để vào bảng tin. Cấu hình 
 Chọn **Mở công thức** sau khi đăng nhập để xem danh sách, đọc chi tiết hoặc đăng công thức. Cấu hình Cloudinary trong backend để tải ảnh công thức.
 
 Chọn **Mở Sổ tay** để xem công thức đã tạo hoặc đã lưu và quản lý bộ sưu tập. Trong một công thức, chọn **Lưu** để thêm vào bộ sưu tập hoặc chạm vào tên đầu bếp để mở hồ sơ.
+
+Chọn **Gợi ý món bằng AI** sau khi đăng nhập. Bạn có thể chụp hoặc chọn tối đa 5 ảnh (10 MB mỗi ảnh) hoặc nhập nguyên liệu, phân cách bằng dấu phẩy hay xuống dòng. Cấu hình `GEMINI_API_KEY` trong backend để chạy gợi ý. Luồng ảnh dùng mô hình YOLO có sẵn hoặc đường dẫn cấu hình qua `YOLO_MODEL_PATH`.
 
 ## Đóng góp
 

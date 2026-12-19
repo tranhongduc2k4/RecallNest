@@ -375,6 +375,12 @@ class _SignedInPageState extends State<_SignedInPage> {
             label: const Text('Hồ sơ của tôi'),
           ),
           const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => open(context, AiPage(api: widget.api)),
+            icon: const Icon(Icons.auto_awesome),
+            label: const Text('Gợi ý món bằng AI'),
+          ),
+          const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: () => open(context, ReelsPage(api: widget.api)),
             icon: const Icon(Icons.play_circle_outline),
