@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'explore.dart';
 import 'library.dart';
-import 'recipes.dart';
 import 'reels.dart';
 import 'ui.dart';
 
@@ -78,7 +78,7 @@ class _RecallNestState extends State<RecallNest> {
                 session = Future.value(data);
               }),
             )
-          : _SignedInPage(
+          : Home(
               api: api,
               profile: profile,
               onSignOut: () async {
@@ -299,8 +299,9 @@ class _AuthPageState extends State<AuthPage> {
   );
 }
 
-class _SignedInPage extends StatefulWidget {
-  const _SignedInPage({
+class Home extends StatefulWidget {
+  const Home({
+    super.key,
     required this.api,
     required this.profile,
     required this.onSignOut,
@@ -311,83 +312,57 @@ class _SignedInPage extends StatefulWidget {
   final Future<void> Function() onSignOut;
 
   @override
-  State<_SignedInPage> createState() => _SignedInPageState();
+  State<Home> createState() => _HomeState();
 }
 
-class _SignedInPageState extends State<_SignedInPage> {
-  bool signingOut = false;
+class _HomeState extends State<Home> {
+  int tab = 0;
   late Json profile = widget.profile;
 
-  Future<void> signOut() async {
-    if (signingOut) return;
-    setState(() => signingOut = true);
-    try {
-      await widget.onSignOut();
-    } catch (error) {
-      if (mounted) showError(context, error);
-    } finally {
-      if (mounted) setState(() => signingOut = false);
-    }
-  }
-
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('RecallNest'),
-      actions: [
-        IconButton(
-          onPressed: signingOut ? null : signOut,
-          icon: const Icon(Icons.logout),
-          tooltip: 'Đăng xuất',
+  Widget build(BuildContext context) {
+    final api = widget.api;
+    return Scaffold(
+      body: switch (tab) {
+        0 => ExplorePage(
+          api: api,
+          profile: profile,
+          openProfile: () => setState(() => tab = 3),
         ),
-      ],
-    ),
-    body: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label(profile['full_name'], label(profile['username'])),
-            style: Theme.of(context).textTheme.headlineSmall,
+        1 => ReelsPage(api: api),
+        2 => NotebookPage(api: api),
+        _ => ProfilePage(
+          api: api,
+          onChanged: (data) => setState(() => profile = data),
+          onSignOut: widget.onSignOut,
+        ),
+      },
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (index) => setState(() => tab = index),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.explore_outlined),
+            selectedIcon: Icon(Icons.explore),
+            label: 'Khám phá',
           ),
-          const SizedBox(height: 20),
-          OutlinedButton.icon(
-            onPressed: () => open(context, RecipeCatalogPage(api: widget.api)),
-            icon: const Icon(Icons.restaurant_menu),
-            label: const Text('Mở công thức'),
+          NavigationDestination(
+            icon: Icon(Icons.play_circle_outline),
+            selectedIcon: Icon(Icons.play_circle),
+            label: 'Reels',
           ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => open(context, NotebookPage(api: widget.api)),
-            icon: const Icon(Icons.book_outlined),
-            label: const Text('Mở Sổ tay'),
+          NavigationDestination(
+            icon: Icon(Icons.book_outlined),
+            selectedIcon: Icon(Icons.book),
+            label: 'Sổ tay',
           ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => open(
-              context,
-              ProfilePage(
-                api: widget.api,
-                onChanged: (value) => setState(() => profile = value),
-              ),
-            ),
-            icon: const Icon(Icons.person_outline),
-            label: const Text('Hồ sơ của tôi'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => open(context, AiPage(api: widget.api)),
-            icon: const Icon(Icons.auto_awesome),
-            label: const Text('Gợi ý món bằng AI'),
-          ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: () => open(context, ReelsPage(api: widget.api)),
-            icon: const Icon(Icons.play_circle_outline),
-            label: const Text('Mở Reels'),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Tài khoản',
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }

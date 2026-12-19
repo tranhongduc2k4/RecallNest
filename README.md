@@ -10,6 +10,7 @@ RecallNest là ứng dụng ẩm thực giúp bạn khám phá công thức, lư
 - Xem, đăng và chỉnh sửa công thức, đánh giá theo sao và bình luận.
 - Sổ tay, quản lý bộ sưu tập và lưu công thức. Xem hồ sơ đầu bếp, sửa hồ sơ cá nhân và theo dõi.
 - Gợi ý món bằng AI từ ảnh nguyên liệu hoặc danh sách nhập tay, đổi món và lưu gợi ý vào Sổ tay.
+- Khám phá công thức thịnh hành và đầu bếp nổi bật, lọc theo thẻ, xem bảng tin đang theo dõi và tìm kiếm.
 
 ## Phạm vi dự án
 
@@ -41,13 +42,15 @@ Khởi động FastAPI trước khi đăng ký hoặc đăng nhập. App mặc �
 
 Xem hướng dẫn cấu hình API và cơ sở dữ liệu trong [tài liệu backend](backend/README.md). Trang quản trị nằm ở `admin-web/` và dùng `npm ci` cùng `npm run dev` để khởi chạy.
 
-Sau khi đăng nhập, chọn **Mở Reels** để vào bảng tin. Cấu hình Cloudinary trong backend để tải video lên.
+Mở thẻ **Reels** trên thanh điều hướng để vào bảng tin. Cấu hình Cloudinary trong backend để tải video lên.
 
-Chọn **Mở công thức** sau khi đăng nhập để xem danh sách, đọc chi tiết hoặc đăng công thức. Cấu hình Cloudinary trong backend để tải ảnh công thức.
+Trong **Khám phá**, chạm vào một món để xem công thức hoặc bấm **+** để đăng công thức mới. Cấu hình Cloudinary trong backend để tải ảnh công thức.
 
-Chọn **Mở Sổ tay** để xem công thức đã tạo hoặc đã lưu và quản lý bộ sưu tập. Trong một công thức, chọn **Lưu** để thêm vào bộ sưu tập hoặc chạm vào tên đầu bếp để mở hồ sơ.
+Mở thẻ **Sổ tay** trên thanh điều hướng để xem công thức đã tạo hoặc đã lưu và quản lý bộ sưu tập. Trong một công thức, chọn **Lưu** để thêm vào bộ sưu tập hoặc chạm vào tên đầu bếp để mở hồ sơ.
 
-Chọn **Gợi ý món bằng AI** sau khi đăng nhập. Bạn có thể chụp hoặc chọn tối đa 5 ảnh (10 MB mỗi ảnh) hoặc nhập nguyên liệu, phân cách bằng dấu phẩy hay xuống dòng. Cấu hình `GEMINI_API_KEY` trong backend để chạy gợi ý. Luồng ảnh dùng mô hình YOLO có sẵn hoặc đường dẫn cấu hình qua `YOLO_MODEL_PATH`.
+Trong **Khám phá**, chọn **Hôm nay nấu gì?** để mở gợi ý món bằng AI. Bạn có thể chụp hoặc chọn tối đa 5 ảnh (10 MB mỗi ảnh) hoặc nhập nguyên liệu, phân cách bằng dấu phẩy hay xuống dòng. Cấu hình `GEMINI_API_KEY` trong backend để chạy gợi ý. Luồng ảnh dùng mô hình YOLO có sẵn hoặc đường dẫn cấu hình qua `YOLO_MODEL_PATH`.
+
+Trong **Khám phá**, chuyển sang **Đang theo dõi** để xem công thức từ những đầu bếp bạn theo dõi. Thanh tìm kiếm hỗ trợ tìm món theo tên hoặc nguyên liệu và tìm đầu bếp theo tên hoặc username.
 
 ## Đóng góp
 
