@@ -4,12 +4,12 @@ import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
 
-const green = Color(0xff236447);
-const ink = Color(0xff202e26);
-const canvas = Color(0xfff8f6ef);
-const linen = Color(0xfffffcf5);
-const sage = Color(0xffe2ebdd);
-const hairline = Color(0xffe4e2d6);
+const green = Color(0xff14734e);
+const ink = Color(0xff172a22);
+const canvas = Color(0xfff8faf6);
+const linen = Color(0xffffffff);
+const sage = Color(0xffe1f0e4);
+const hairline = Color(0xffe2e9df);
 
 String? shareLink(String kind, Object? id) {
   const configured = String.fromEnvironment('APP_BASE_URL');
@@ -56,7 +56,115 @@ Widget media(String url, {IconData placeholder = Icons.restaurant_menu}) {
     fit: BoxFit.cover,
     width: double.infinity,
     height: double.infinity,
+    webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+    frameBuilder: (_, child, frame, wasSynchronouslyLoaded) =>
+        wasSynchronouslyLoaded || frame != null ? child : fallback,
     errorBuilder: (_, _, _) => fallback,
+  );
+}
+
+class KitchenFeature extends StatelessWidget {
+  const KitchenFeature({
+    super.key,
+    required this.title,
+    required this.action,
+    required this.icon,
+    required this.onTap,
+    this.image = '',
+  });
+
+  final String title;
+  final String action;
+  final IconData icon;
+  final VoidCallback? onTap;
+  final String image;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xff174a38),
+    borderRadius: BorderRadius.circular(22),
+    clipBehavior: Clip.antiAlias,
+    child: Stack(
+      children: [
+        if (image.isNotEmpty)
+          Positioned.fill(child: ExcludeSemantics(child: media(image))),
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xff123b2e),
+                  Color(0x99143e30),
+                  Color(0x55143e30),
+                ],
+                stops: [0, .57, 1],
+              ),
+            ),
+          ),
+        ),
+        if (image.isEmpty)
+          Positioned(
+            right: -13,
+            top: -9,
+            child: Icon(icon, size: 130, color: const Color(0x30c5eed3)),
+          ),
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 17, 24, 17),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, size: 22, color: const Color(0xffc9f4d4)),
+                const SizedBox(height: 7),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    height: 1.13,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xffe2f3df),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            action,
+                            style: const TextStyle(
+                              color: ink,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 17,
+                          color: ink,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -322,14 +430,62 @@ class RecipeGrid extends StatelessWidget {
 }
 
 class RecipeCard extends StatelessWidget {
-  const RecipeCard({super.key, required this.recipe, required this.onTap});
+  const RecipeCard({
+    super.key,
+    required this.recipe,
+    required this.onTap,
+    this.imageFirst = false,
+  });
 
   final Json recipe;
   final VoidCallback onTap;
+  final bool imageFirst;
 
   @override
   Widget build(BuildContext context) {
     final minutes = label(recipe['cook_time_minutes']);
+    final url = imageOf(recipe);
+    if (imageFirst && url.isNotEmpty) {
+      return Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            media(url),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0xd917281f)],
+                  stops: [.34, 1],
+                ),
+              ),
+            ),
+            InkWell(
+              onTap: onTap,
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Padding(
+                  padding: const EdgeInsets.all(9),
+                  child: Text(
+                    titleOf(recipe),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
