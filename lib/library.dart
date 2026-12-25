@@ -87,8 +87,45 @@ class _NotebookPageState extends State<NotebookPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.white,
     appBar: AppBar(
-      title: const Text('Sổ tay ẩm thực'),
+      backgroundColor: Colors.white,
+      toolbarHeight: 62,
+      title: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 7,
+                height: 7,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: green, shape: BoxShape.circle),
+                ),
+              ),
+              SizedBox(width: 6),
+              Text(
+                'GÓC BẾP CỦA BẠN',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: green,
+                  letterSpacing: 0.9,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 2),
+          Text(
+            'Sổ tay ẩm thực',
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
+              color: ink,
+            ),
+          ),
+        ],
+      ),
       actions: [
         IconButton(
           tooltip: 'Gợi ý món bằng AI',
@@ -98,12 +135,12 @@ class _NotebookPageState extends State<NotebookPage> {
                   await open(context, AiPage(api: api));
                   if (mounted) reload();
                 },
-          icon: const Icon(Icons.auto_awesome_outlined),
+          icon: const Icon(Icons.auto_awesome_outlined, color: green),
         ),
         IconButton(
           tooltip: 'Tạo bộ sưu tập',
           onPressed: removing ? null : create,
-          icon: const Icon(Icons.create_new_folder_outlined),
+          icon: const Icon(Icons.create_new_folder_outlined, color: ink),
         ),
       ],
     ),
@@ -111,7 +148,7 @@ class _NotebookPageState extends State<NotebookPage> {
       children: [
         if (!selecting)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 3, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: SizedBox(
               width: double.infinity,
               child: FutureBuilder(
@@ -123,7 +160,8 @@ class _NotebookPageState extends State<NotebookPage> {
                           .where((url) => url.isNotEmpty)
                           .firstOrNull ??
                       '',
-                  title: 'Gom món ngon của bạn',
+                  badge: 'BỘ SƯU TẬP',
+                  title: 'Gom công thức theo cách của bạn',
                   action: 'Tạo bộ sưu tập mới',
                   icon: Icons.bookmark_add_outlined,
                   onTap: removing ? null : create,
@@ -132,11 +170,16 @@ class _NotebookPageState extends State<NotebookPage> {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: SizedBox(
             width: double.infinity,
             child: SegmentedButton<int>(
               showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                selectedBackgroundColor: sage,
+                selectedForegroundColor: green,
+                side: const BorderSide(color: hairline),
+              ),
               segments: const [
                 ButtonSegment(value: 0, label: Text('Của tôi')),
                 ButtonSegment(value: 1, label: Text('Đã lưu')),
@@ -700,16 +743,68 @@ class _ProfilePageState extends State<ProfilePage> {
           padding: const EdgeInsets.all(16),
           children: [
             Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: dark
+                      ? const Color(0xff2c2c2c)
+                      : const Color(0xfff1f2f5),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  label(profile['status_badge'], 'Tám chuyện nào 💬'),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: dark ? Colors.white70 : const Color(0xff333333),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Center(
               child: InkWell(
                 borderRadius: BorderRadius.circular(44),
                 onTap: !own || busy ? null : changeAvatar,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: sage, width: 2),
-                  ),
-                  child: avatar(profile, size: 88),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: dark
+                              ? Colors.white24
+                              : const Color(0xffeeeeee),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: avatar(profile, size: 84),
+                    ),
+                    if (own)
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: const Color(0xff00b2ff),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: const Icon(
+                            Icons.add,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -717,21 +812,30 @@ class _ProfilePageState extends State<ProfilePage> {
             Text(
               nameOf(profile),
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
+            const SizedBox(height: 2),
             Text(
-              label(profile['handle'] ?? profile['username']),
+              '@${label(profile['handle'] ?? profile['username']).replaceFirst(RegExp(r'^@'), '')}',
               textAlign: TextAlign.center,
+              style: const TextStyle(color: muted, fontSize: 13.5),
             ),
             if (label(profile['bio']).isNotEmpty)
               Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(label(profile['bio']), textAlign: TextAlign.center),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                child: Text(
+                  label(profile['bio']),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 14, height: 1.4),
+                ),
               ),
+            const SizedBox(height: 8),
             Wrap(
               alignment: WrapAlignment.center,
-              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
               children: [
                 TextButton(
                   onPressed: id == null
@@ -742,8 +846,10 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                   child: Text(
                     '${label(profile['follower_count'], '0')} người theo dõi',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
+                const Text('|', style: TextStyle(color: Color(0xffdddddd))),
                 TextButton(
                   onPressed: id == null
                       ? null
@@ -753,21 +859,35 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                   child: Text(
                     '${label(profile['following_count'], '0')} đang theo dõi',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const Text('|', style: TextStyle(color: Color(0xffdddddd))),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    '${label(profile['total_likes_count'], '0')} lượt thích',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
             ),
-            Text(
-              '${label(profile['total_likes_count'], '0')} lượt thích',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             if (own)
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 8,
                 children: [
                   OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: dark
+                          ? const Color(0xff2c2c2c)
+                          : const Color(0xfff1f2f5),
+                      side: BorderSide.none,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
                     onPressed: busy
                         ? null
                         : () async {
@@ -789,6 +909,15 @@ class _ProfilePageState extends State<ProfilePage> {
                     child: const Text('Đổi tên'),
                   ),
                   OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: dark
+                          ? const Color(0xff2c2c2c)
+                          : const Color(0xfff1f2f5),
+                      side: BorderSide.none,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
                     onPressed: busy
                         ? null
                         : () async {
@@ -819,16 +948,27 @@ class _ProfilePageState extends State<ProfilePage> {
                 ],
               )
             else
-              FilledButton(
-                onPressed: busy
-                    ? null
-                    : () => change(
-                        () => api.call(
-                          following ? 'DELETE' : 'POST',
-                          '/users/$id/follow',
+              Center(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: following
+                        ? const Color(0xfff1f2f5)
+                        : const Color(0xfffe2c55),
+                    foregroundColor: following ? ink : Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  onPressed: busy
+                      ? null
+                      : () => change(
+                          () => api.call(
+                            following ? 'DELETE' : 'POST',
+                            '/users/$id/follow',
+                          ),
                         ),
-                      ),
-                child: Text(following ? 'Đang theo dõi' : 'Theo dõi'),
+                  child: Text(following ? 'Đang theo dõi' : 'Theo dõi'),
+                ),
               ),
             if (rows(profile['recent_recipes']).isNotEmpty) ...[
               const Padding(
