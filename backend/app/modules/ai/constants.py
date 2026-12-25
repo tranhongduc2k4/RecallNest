@@ -13,11 +13,16 @@ YOLO_VIETNAMESE_MAP = {
     "eggplant": "Cà tím",
     "cucumber": "Dưa chuột",
     "pepper": "Ớt chuông",
+    "bell_pepper": "Ớt chuông",
+    "small_pepper": "Ớt hiểm",
+    "cauliflower": "Súp lơ trắng",
+    "kumquat": "Quất",
+    "lemon": "Chanh",
+    "shrimp": "Tôm",
+    "tofu": "Đậu phụ",
     "pumpkin": "Bí ngô",
     "mushroom": "Nấm",
     "bread": "Bánh mì",
     "fish": "Cá",
     "ginger": "Gừng",
-    "garlic": "Tỏi"
-    # Bạn bổ sung tiếp các nguyên liệu khác có trong bộ Dataset của bạn vào đây nhé
 }

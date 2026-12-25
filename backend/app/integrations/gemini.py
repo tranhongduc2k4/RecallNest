@@ -1,32 +1,83 @@
-import json
+import logging
 from functools import lru_cache
+from typing import Annotated, TypeVar
+
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.core.config import get_settings
+from app.core.exceptions import CustomException
 
 
-@lru_cache
-def _get_model():
+logger = logging.getLogger(__name__)
+NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+ResultModel = TypeVar("ResultModel", bound=BaseModel)
+
+
+class RecipeSuggestion(BaseModel):
+    recipeName: NonEmptyText
+    englishName: str = ""
+    instructions: list[NonEmptyText] = Field(min_length=1)
+
+
+class IngredientSuggestion(RecipeSuggestion):
+    ingredients: list[NonEmptyText] = Field(min_length=1)
+
+
+class RecipeSuggestions(BaseModel):
+    recipes: list[IngredientSuggestion] = Field(min_length=1)
+
+
+@lru_cache(maxsize=8)
+def _get_model(model_name: str):
     import google.generativeai as genai
 
     settings = get_settings()
     if not settings.gemini_api_key:
         raise RuntimeError("GEMINI_API_KEY chưa được cấu hình")
     genai.configure(api_key=settings.gemini_api_key)
-    return genai.GenerativeModel("gemini-3.5-flash")
+    return genai.GenerativeModel(model_name)
 
 
-def _generate_json(prompt: str) -> dict:
-    response = _get_model().generate_content(
-        prompt,
-        generation_config={"response_mime_type": "application/json"},
+def _generate_suggestion(prompt: str, schema: type[ResultModel]) -> ResultModel:
+    invalid_response = False
+    for model_name in get_settings().gemini_models:
+        try:
+            response = _get_model(model_name).generate_content(
+                prompt,
+                generation_config={"response_mime_type": "application/json"},
+                request_options={"timeout": 30, "retry": None},
+            )
+        except Exception as exc:
+            logger.warning("Gemini model %s failed (%s)", model_name, type(exc).__name__)
+            continue
+
+        try:
+            result = schema.model_validate_json(response.text)
+        except (AttributeError, ValueError, TypeError) as exc:
+            invalid_response = True
+            logger.warning(
+                "Gemini model %s returned an invalid recipe (%s)",
+                model_name, type(exc).__name__,
+            )
+            continue
+
+        logger.info("Gemini model %s generated a valid recipe response", model_name)
+        return result
+
+    if invalid_response:
+        raise CustomException(
+            "Dịch vụ AI trả về công thức không hợp lệ. Vui lòng thử lại.",
+            "AI_INVALID_RESPONSE",
+            502,
+        )
+    raise CustomException(
+        "Dịch vụ gợi ý món ăn hiện không phản hồi. Vui lòng thử lại sau.",
+        "AI_PROVIDER_UNAVAILABLE",
+        503,
     )
-    return json.loads(response.text)
 
 
 def ask_gemini_for_recipe(ingredients_list: list) -> tuple[str, str, list[str]]:
-    if not ingredients_list:
-        return "Không tìm thấy nguyên liệu", "", ["Vui lòng chụp ảnh rõ hơn."]
-
     prompt = f"""
     Đóng vai trò là một Siêu đầu bếp chuyên gia ẩm thực Việt Nam.
     Người dùng vừa cung cấp cho bạn danh sách các nguyên liệu họ đang có: {', '.join(ingredients_list)}.
@@ -45,16 +96,8 @@ def ask_gemini_for_recipe(ingredients_list: list) -> tuple[str, str, list[str]]:
       "instructions": ["Bước 1...", "Bước 2...", "Bước 3..."]
     }}
     """
-    try:
-        data = _generate_json(prompt)
-        return (
-            data.get("recipeName", "Món ăn ngon từ AI"),
-            data.get("englishName", "Delicious Vietnamese food"),
-            data.get("instructions", []),
-        )
-    except Exception as exc:
-        print(f"Lỗi gọi Gemini: {exc}")
-        return "Lỗi gợi ý món ăn", "", ["Không thể kết nối với bộ não Gemini lúc này."]
+    data = _generate_suggestion(prompt, RecipeSuggestion)
+    return data.recipeName, data.englishName, data.instructions
 
 
 def ask_gemini_for_new_recipe(
@@ -72,16 +115,8 @@ def ask_gemini_for_new_recipe(
       "instructions": ["Bước 1...", "Bước 2...", "Bước 3..."]
     }}
     """
-    try:
-        data = _generate_json(prompt)
-        return (
-            data.get("recipeName", "Món ăn từ AI"),
-            data.get("englishName", "Delicious Vietnamese food"),
-            data.get("instructions", []),
-        )
-    except Exception as exc:
-        print(f"Lỗi gọi Gemini Chat: {exc}")
-        return "Lỗi gợi ý món ăn", "", ["Không thể kết nối với bộ não Gemini lúc này."]
+    data = _generate_suggestion(prompt, RecipeSuggestion)
+    return data.recipeName, data.englishName, data.instructions
 
 
 def ask_gemini_for_multiple_recipes(ingredients_list: list[str]) -> list[dict]:
@@ -107,8 +142,5 @@ def ask_gemini_for_multiple_recipes(ingredients_list: list[str]) -> list[dict]:
       ]
     }}
     """
-    try:
-        return _generate_json(prompt).get("recipes", [])
-    except Exception as exc:
-        print(f"Lỗi gọi Gemini gợi ý nhiều món: {exc}")
-        return []
+    data = _generate_suggestion(prompt, RecipeSuggestions)
+    return [recipe.model_dump() for recipe in data.recipes]

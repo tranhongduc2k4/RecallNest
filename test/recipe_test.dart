@@ -75,15 +75,24 @@ void main() {
     expect(find.text('Canh bí'), findsOneWidget);
     expect(find.text('Bí đỏ'), findsOneWidget);
     expect(find.text('Nấu chín bí'), findsOneWidget);
+    final ingredient = find.widgetWithText(CheckboxListTile, 'Bí đỏ');
+    await tester.ensureVisible(ingredient);
+    await tester.tap(ingredient);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(ingredient).value, isTrue);
 
+    await tester.ensureVisible(find.byIcon(Icons.star_outline));
     await tester.tap(find.byIcon(Icons.star_outline));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('5 sao'));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Dễ làm');
+    await tester.tap(find.text('Gửi đánh giá'));
+    await tester.pumpAndSettle();
     final rating = requests.singleWhere(
       (request) => request.url.path.endsWith('/rate'),
     );
-    expect(jsonDecode(rating.body), {'score': 5});
+    expect(jsonDecode(rating.body), {'score': 5, 'comment': 'Dễ làm'});
 
     final openComments = find.text('Xem bình luận (0)');
     await tester.ensureVisible(openComments);

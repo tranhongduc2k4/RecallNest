@@ -25,7 +25,7 @@ def _get_model():
         print("Đã nạp thành công model nhận diện nguyên liệu")
         return model
     except Exception as exc:
-        print(f"Không thể nạp model tại {MODEL_PATH}: {exc}")
+        print(f"Không thể nạp model tại {model_path}: {exc}")
         raise CustomException("Không thể tải model nhận diện", "AI_MODEL_UNAVAILABLE", 503) from exc
 
 
@@ -47,7 +47,7 @@ def analyze_food_image(image_bytes: bytes) -> list[dict]:
                 class_name = model.names[class_id]
                 if confidence <= 60:
                     continue
-                name = YOLO_VIETNAMESE_MAP.get(class_name, class_name)
+                name = YOLO_VIETNAMESE_MAP.get(class_name.lower().strip(), class_name)
                 detected_items[name] = max(confidence, detected_items.get(name, 0))
     finally:
         image.close()

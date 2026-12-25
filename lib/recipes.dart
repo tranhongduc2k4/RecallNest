@@ -11,6 +11,17 @@ import 'ui.dart';
 Future<bool?> openRecipe(BuildContext context, Api api, Json recipe) =>
     open<bool>(context, RecipePage(api: api, id: recipe['id']));
 
+Future<void> openRecipeComments(BuildContext context, Api api, Object id) =>
+    open<void>(
+      context,
+      CommentsPage(
+        api: api,
+        path: '/recipes/$id/comments',
+        load: () async =>
+            rows(object(await api.get('/recipes/$id'))['comments']),
+      ),
+    );
+
 String recipeLine(Object? value) {
   if (value is! Json) return label(value);
   return [
@@ -34,6 +45,8 @@ class _RecipePageState extends State<RecipePage> {
   String get path => '/recipes/${widget.id}';
   late Future<Json> recipe = fetch();
   bool busy = false;
+  final checkedIngredients = <int>{};
+  final checkedSteps = <int>{};
 
   Future<Json> fetch() => api.get(path).then(object);
   void refresh() => setState(() {
@@ -52,26 +65,59 @@ class _RecipePageState extends State<RecipePage> {
   }
 
   Future<void> rate() async {
-    final score = await showDialog<int>(
+    var score = 0;
+    var comment = '';
+    final rating = await showDialog<Json>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Đánh giá công thức'),
-        content: Wrap(
-          children: [
-            for (var i = 1; i <= 5; i++)
-              IconButton(
-                tooltip: '$i sao',
-                icon: const Icon(Icons.star, color: Colors.amber),
-                onPressed: () => Navigator.pop(context, i),
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Đánh giá công thức'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(
+                children: [
+                  for (var i = 1; i <= 5; i++)
+                    IconButton(
+                      tooltip: '$i sao',
+                      icon: Icon(
+                        i <= score ? Icons.star : Icons.star_outline,
+                        color: Colors.amber,
+                      ),
+                      onPressed: () => update(() => score = i),
+                    ),
+                ],
               ),
+              TextField(
+                onChanged: (value) => comment = value.trim(),
+                decoration: const InputDecoration(
+                  labelText: 'Nhận xét (không bắt buộc)',
+                ),
+                maxLines: 3,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              onPressed: score == 0
+                  ? null
+                  : () => Navigator.pop(context, {
+                      'score': score,
+                      if (comment.isNotEmpty) 'comment': comment,
+                    }),
+              child: const Text('Gửi đánh giá'),
+            ),
           ],
         ),
       ),
     );
-    if (score != null && mounted) {
-      await change(
-        () => api.call('POST', '$path/rate', body: {'score': score}),
-      );
+    if (rating != null && mounted) {
+      await change(() => api.call('POST', '$path/rate', body: rating));
     }
   }
 
@@ -83,6 +129,7 @@ class _RecipePageState extends State<RecipePage> {
       retry: refresh,
       builder: (data) {
         final author = object(data['author']);
+        final following = author['is_following'] == true;
         final favorite = data['is_favorited'] == true;
         final ingredients = items(data['ingredients']);
         final steps = items(data['instructions']);
@@ -91,15 +138,24 @@ class _RecipePageState extends State<RecipePage> {
           children: [
             if (imageOf(data).isNotEmpty)
               ClipRRect(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(22),
                 child: SizedBox(height: 240, child: media(imageOf(data))),
               ),
             const SizedBox(height: 16),
             Text(
               titleOf(data),
-              style: Theme.of(context).textTheme.headlineMedium,
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700),
             ),
-            if (data['description'] != null) Text(label(data['description'])),
+            if (label(data['description']).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                child: Text(
+                  label(data['description']),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(height: 1.5),
+                ),
+              ),
             if (author.isNotEmpty)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -120,8 +176,22 @@ class _RecipePageState extends State<RecipePage> {
                                   true &&
                               mounted) {
                             refresh();
+                            checkedIngredients.clear();
+                            checkedSteps.clear();
                           }
                         },
+                      )
+                    : author['is_self'] == false && author['id'] != null
+                    ? TextButton(
+                        onPressed: busy
+                            ? null
+                            : () => change(
+                                () => api.call(
+                                  following ? 'DELETE' : 'POST',
+                                  '/users/${author['id']}/follow',
+                                ),
+                              ),
+                        child: Text(following ? 'Đang theo dõi' : 'Theo dõi'),
                       )
                     : null,
               ),
@@ -159,11 +229,18 @@ class _RecipePageState extends State<RecipePage> {
                   label: Text(label(data['ratings_avg'], '0')),
                 ),
                 OutlinedButton.icon(
-                  onPressed: () => open(
-                    context,
-                    SaveToCollectionPage(api: api, recipeId: widget.id),
+                  onPressed: () async {
+                    await open(
+                      context,
+                      SaveToCollectionPage(api: api, recipeId: widget.id),
+                    );
+                    if (mounted) refresh();
+                  },
+                  icon: Icon(
+                    data['is_in_collection'] == true
+                        ? Icons.bookmark
+                        : Icons.bookmark_add_outlined,
                   ),
-                  icon: const Icon(Icons.bookmark_add_outlined),
                   label: const Text('Lưu'),
                 ),
                 Builder(
@@ -182,31 +259,42 @@ class _RecipePageState extends State<RecipePage> {
               ],
             ),
             const _Heading('Nguyên liệu'),
-            for (final ingredient in ingredients)
-              ListTile(
+            for (final (index, ingredient) in ingredients.indexed)
+              CheckboxListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.check_circle_outline),
                 title: Text(recipeLine(ingredient)),
+                controlAffinity: ListTileControlAffinity.leading,
+                value: checkedIngredients.contains(index),
+                onChanged: (checked) => setState(() {
+                  if (checked == true) {
+                    checkedIngredients.add(index);
+                  } else {
+                    checkedIngredients.remove(index);
+                  }
+                }),
               ),
             const _Heading('Cách làm'),
             for (final (index, step) in steps.indexed)
-              ListTile(
+              CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(child: Text('${index + 1}')),
+                secondary: CircleAvatar(child: Text('${index + 1}')),
                 title: Text(recipeLine(step)),
+                value: checkedSteps.contains(index),
+                onChanged: (checked) => setState(() {
+                  if (checked == true) {
+                    checkedSteps.add(index);
+                  } else {
+                    checkedSteps.remove(index);
+                  }
+                }),
               ),
             const _Heading('Bình luận'),
             TextButton.icon(
               onPressed: () async {
-                await open(
-                  context,
-                  CommentsPage(
-                    api: api,
-                    path: '$path/comments',
-                    load: () async => rows((await fetch())['comments']),
-                  ),
-                );
+                final id = widget.id;
+                if (id == null) return;
+                await openRecipeComments(context, api, id);
                 if (mounted) refresh();
               },
               icon: const Icon(Icons.chat_bubble_outline),
@@ -228,7 +316,11 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 16, bottom: 8),
-    child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.titleLarge
+          ?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700),
+    ),
   );
 }
 
@@ -665,6 +757,7 @@ class _AiPageState extends State<AiPage> {
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        const _Heading('Bạn có nguyên liệu gì?'),
         Wrap(
           spacing: 8,
           children: [

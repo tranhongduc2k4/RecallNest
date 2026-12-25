@@ -25,6 +25,7 @@ class Settings:
     cloudinary_api_key: str | None
     cloudinary_api_secret: str | None
     gemini_api_key: str | None
+    gemini_models: tuple[str, ...]
     pexels_api_key: str | None
     yolo_model_path: str = ""
     auto_create_schema: bool = False
@@ -56,6 +57,8 @@ def get_settings() -> Settings:
         cloudinary_api_key=os.getenv("CLOUDINARY_API_KEY"),
         cloudinary_api_secret=os.getenv("CLOUDINARY_API_SECRET"),
         gemini_api_key=os.getenv("GEMINI_API_KEY"),
+        gemini_models=tuple(dict.fromkeys(_csv(os.getenv("GEMINI_MODELS", ""))))
+        or ("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"),
         pexels_api_key=os.getenv("PEXELS_API_KEY"),
         yolo_model_path=os.getenv("YOLO_MODEL_PATH", ""),
         auto_create_schema=os.getenv("AUTO_CREATE_SCHEMA", "false").lower() == "true",

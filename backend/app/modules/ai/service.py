@@ -39,6 +39,13 @@ class AIService:
                     unique_names.add(ing.name)
                     all_detected_ingredients.append(ing)
 
+        if not all_detected_ingredients:
+            raise CustomException(
+                "Chưa nhận diện được nguyên liệu. Hãy thử ảnh rõ hơn hoặc nhập tên nguyên liệu.",
+                "NO_INGREDIENTS_DETECTED",
+                422,
+            )
+
         ing_names_for_gemini = [i.name for i in all_detected_ingredients]
         recipe_name, english_name, instructions = ask_gemini_for_recipe(ing_names_for_gemini)
 
@@ -66,13 +73,13 @@ class AIService:
         )
 
         image_url = generate_food_image_url(english_name)
-        fake_ingredients = [{"name": ing, "probability": 100} for ing in request.ingredients]
+        supplied_ingredients = [{"name": ing, "probability": 100} for ing in request.ingredients]
 
-        RecipeStatsService.record_recipe_scan(db, recipe_name, fake_ingredients, instructions, image_url)
+        RecipeStatsService.record_recipe_scan(db, recipe_name, supplied_ingredients, instructions, image_url)
 
         print("📤 Đã đổi món xong, trả kết quả về App!")
         return AIAnalysisResult(
-            ingredients=fake_ingredients,
+            ingredients=supplied_ingredients,
             recipeName=recipe_name,
             instructions=instructions,
             imageUrl=image_url
@@ -87,10 +94,10 @@ class AIService:
 
         formatted_recipes = []
         for r in raw_recipes:
-            recipe_name = r.get("recipeName", "Món ăn từ AI")
-            english_name = r.get("englishName", "Delicious Vietnamese food")
-            ingredients = r.get("ingredients", [])
-            instructions = r.get("instructions", [])
+            recipe_name = r["recipeName"]
+            english_name = r["englishName"]
+            ingredients = r["ingredients"]
+            instructions = r["instructions"]
 
             image_url = generate_food_image_url(english_name)
             formatted_ingredients = [Ingredient(name=name, probability=100) for name in ingredients]
