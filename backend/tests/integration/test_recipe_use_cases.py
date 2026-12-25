@@ -17,6 +17,8 @@ from app.db.base import Base
 from app.modules.users.model import UserDB, FollowDB
 from app.modules.recipes.model import RecipeDB, RatingDB, FavoriteDB, CommentDB, RecipeTagDB, RecipeStatsDB
 from app.modules.collections.model import CollectionDB, CollectionRecipeDB
+from app.modules.collections.schema import CollectionCreate
+from app.modules.collections.service import CollectionService
 from app.modules.reels.model import ReelDB, ReelLikeDB, ReelCommentDB
 from app.modules.recipes.services.write_service import RecipeWriteService
 from app.modules.recipes.services.catalog_service import RecipeCatalogService
@@ -73,6 +75,42 @@ class RecipeUseCaseTests(unittest.TestCase):
                 RecipeCatalogService.save_recipe_to_notebook(self.db, self.user, data)
         self.assertEqual(self.db.query(RecipeDB).count(), 0)
         self.assertEqual(self.db.query(CollectionDB).count(), 0)
+
+    def test_deleting_collection_keeps_saves_and_batch_unsave_is_owner_scoped(self):
+        reader = UserDB(username='reader', hashed_password='unused')
+        self.db.add(reader)
+        self.db.commit()
+        first = self.create_recipe(recipe_name='Soup')['recipe_id']
+        second = self.create_recipe(recipe_name='Salad')['recipe_id']
+        chef_collection = CollectionService.create_collection(
+            self.db, self.user.id, CollectionCreate(name='Dinner')
+        )
+        reader_collection = CollectionService.create_collection(
+            self.db, reader.id, CollectionCreate(name='Dinner')
+        )
+        for recipe_id in (first, second):
+            CollectionService.add_recipe_to_collection(
+                self.db, chef_collection.id, recipe_id, self.user.id
+            )
+        CollectionService.add_recipe_to_collection(
+            self.db, reader_collection.id, first, reader.id
+        )
+
+        self.assertTrue(
+            CollectionService.delete_collection(self.db, chef_collection.id, self.user.id)
+        )
+        self.assertEqual(
+            [recipe.id for recipe in CollectionService.get_notebook_recipes(self.db, self.user.id)],
+            [second, first],
+        )
+        CollectionService.unsave_notebook_recipes(self.db, self.user.id, [first, second])
+        CollectionService.unsave_notebook_recipes(self.db, self.user.id, [first, second])
+        self.assertEqual(CollectionService.get_notebook_recipes(self.db, self.user.id), [])
+        self.assertEqual(
+            [recipe.id for recipe in CollectionService.get_notebook_recipes(self.db, reader.id)],
+            [first],
+        )
+        self.assertEqual(self.db.query(RecipeDB).count(), 2)
 
     def test_summary_query_count_does_not_grow_per_recipe(self):
         recipes = [RecipeDB(user_id=self.user.id, recipe_name=f'Recipe {i}') for i in range(20)]

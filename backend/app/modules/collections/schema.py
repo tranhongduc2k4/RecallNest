@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 from typing import Optional, List
 from datetime import datetime
 
@@ -32,6 +32,9 @@ class CollectionDetailResponse(CollectionResponse):
 
 class CollectionRecipeAdd(BaseModel):
     recipe_id: int
+
+class NotebookRecipeUnsave(BaseModel):
+    recipe_ids: list[PositiveInt] = Field(min_length=1)
 
 class RecipeInCollectionsResponse(BaseModel):
     recipe_id: int

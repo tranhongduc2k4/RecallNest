@@ -21,6 +21,48 @@ Future<void> saveDialog(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('Un-saves selected recipes without opening their detail', (
+    tester,
+  ) async {
+    var removed = <int>[];
+    final api = Api(
+      client: MockClient((request) async {
+        switch ((request.method, request.url.path)) {
+          case ('GET', '/api/recipes/list'):
+            return jsonResponse([]);
+          case ('GET', '/api/collections/recipes/all'):
+            return jsonResponse([
+              for (var id = 1; id <= 3; id++)
+                if (!removed.contains(id)) {'id': id, 'title': 'Món $id'},
+            ]);
+          case ('POST', '/api/collections/recipes/unsave'):
+            final body = jsonDecode(request.body) as Json;
+            removed = List<int>.from(body['recipe_ids'] as List);
+            return http.Response('', 204);
+          default:
+            return jsonResponse({'detail': 'Unexpected test request'}, 404);
+        }
+      }),
+    );
+    addTearDown(api.close);
+    await tester.pumpWidget(MaterialApp(home: NotebookPage(api: api)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đã lưu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chọn món'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Món 1'));
+    await tester.tap(find.text('Món 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bỏ lưu (2)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Xóa'));
+    await tester.pumpAndSettle();
+    expect(removed, [1, 2]);
+    expect(find.text('Món 3'), findsOneWidget);
+    expect(find.text('Món 1'), findsNothing);
+  });
+
   testWidgets('Creates, renames and deletes a collection from the notebook', (
     tester,
   ) async {

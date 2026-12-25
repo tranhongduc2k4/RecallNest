@@ -2,7 +2,7 @@
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.modules.collections.model import CollectionDB, CollectionRecipeDB
+from app.modules.collections.model import CollectionDB, CollectionRecipeDB, NotebookSavedRecipeDB
 from app.modules.recipes.model import CommentDB, FavoriteDB, RatingDB
 from app.modules.users.model import FollowDB, UserDB
 
@@ -33,5 +33,9 @@ def load_summary_data(db: Session, recipes: list, current_user=None) -> dict:
         saved = {row[0] for row in db.query(CollectionRecipeDB.recipe_id).join(
             CollectionDB, CollectionDB.id == CollectionRecipeDB.collection_id,
         ).filter(CollectionDB.user_id == current_user.id, CollectionRecipeDB.recipe_id.in_(ids)).all()}
+        saved.update(row[0] for row in db.query(NotebookSavedRecipeDB.recipe_id).filter(
+            NotebookSavedRecipeDB.user_id == current_user.id,
+            NotebookSavedRecipeDB.recipe_id.in_(ids),
+        ).all())
     return dict(authors=authors, ratings=ratings, favorites=favorites, comments=comments,
                 followed=followed, liked=liked, saved=saved)

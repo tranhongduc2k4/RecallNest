@@ -7,7 +7,14 @@ from app.api.dependencies import get_current_user
 from app.core.responses import success_response
 from app.db import get_db
 from app.modules.collections.model import CollectionDB
-from app.modules.collections.schema import CollectionCreate, CollectionUpdate, CollectionDetailResponse, CollectionResponse, RecipeInCollectionsResponse
+from app.modules.collections.schema import (
+    CollectionCreate,
+    CollectionDetailResponse,
+    CollectionResponse,
+    CollectionUpdate,
+    NotebookRecipeUnsave,
+    RecipeInCollectionsResponse,
+)
 from app.modules.collections.service import CollectionService
 from app.modules.users.model import UserDB
 
@@ -64,14 +71,14 @@ def list_user_collections(
         )
 
 
-# 3. API LẤY TẤT CẢ CÔNG THỨC ĐÃ LƯU TRONG BỘ SƯU TẬP (GET /api/collections/recipes/all)
+# 3. API LẤY TẤT CẢ CÔNG THỨC ĐÃ LƯU TRONG SỔ TAY (GET /api/collections/recipes/all)
 @router.get("/recipes/all")
-def get_all_saved_recipes_in_collections(
+def get_all_saved_notebook_recipes(
     db: Session = Depends(get_db),
     current_user: UserDB = Depends(get_current_user)
 ):
     try:
-        recipes = CollectionService.get_all_recipes_in_collections(db=db, user_id=current_user.id)
+        recipes = CollectionService.get_notebook_recipes(db=db, user_id=current_user.id)
         return recipes
     except Exception as e:
         print(f"❌ Lỗi khi lấy danh sách món ăn: {e}")
@@ -79,6 +86,15 @@ def get_all_saved_recipes_in_collections(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Không thể tải danh sách món ăn"
         )
+
+
+@router.post("/recipes/unsave", status_code=status.HTTP_204_NO_CONTENT)
+def unsave_notebook_recipes(
+    payload: NotebookRecipeUnsave,
+    db: Session = Depends(get_db),
+    current_user: UserDB = Depends(get_current_user),
+) -> None:
+    CollectionService.unsave_notebook_recipes(db, current_user.id, payload.recipe_ids)
 
 
 # 4. API LẤY DANH SÁCH BỘ SƯU TẬP CHỨA CÔNG THỨC NÀY (GET /api/collections/by-recipe/{recipe_id})

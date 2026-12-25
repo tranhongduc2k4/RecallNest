@@ -1,8 +1,8 @@
 from sqlalchemy.orm import Session, selectinload, joinedload
-from sqlalchemy import func
+from sqlalchemy import delete, func, insert, literal, select
 from typing import List, Optional
 
-from app.modules.collections.model import CollectionDB, CollectionRecipeDB
+from app.modules.collections.model import CollectionDB, CollectionRecipeDB, NotebookSavedRecipeDB
 from app.modules.collections.schema import CollectionCreate, CollectionUpdate, CollectionDetailResponse, CollectionResponse
 from app.modules.recipes.model import RecipeDB
 from app.modules.users.model import UserDB
@@ -114,15 +114,27 @@ class CollectionService:
 
     @staticmethod
     def delete_collection(db: Session, collection_id: int, user_id: int) -> bool:
-        col = CollectionService.get_collection_by_id(db, collection_id, user_id)
+        CollectionService._lock_notebook(db, user_id)
+        col = db.query(CollectionDB).filter(
+            CollectionDB.id == collection_id,
+            CollectionDB.user_id == user_id,
+        ).with_for_update().first()
         if not col:
             return False
+
+        saved_recipe_ids = select(NotebookSavedRecipeDB.recipe_id).where(NotebookSavedRecipeDB.user_id == user_id)
+        recipes_to_keep = select(literal(user_id), CollectionRecipeDB.recipe_id).where(
+            CollectionRecipeDB.collection_id == collection_id,
+            CollectionRecipeDB.recipe_id.not_in(saved_recipe_ids),
+        ).distinct()
+        db.execute(insert(NotebookSavedRecipeDB).from_select(["user_id", "recipe_id"], recipes_to_keep))
         db.delete(col)
         db.commit()
         return True
 
     @staticmethod
     def add_recipe_to_collection(db: Session, collection_id: int, recipe_id: int, user_id: int) -> Optional[CollectionRecipeDB]:
+        CollectionService._lock_notebook(db, user_id)
         col = CollectionService.get_collection_by_id(db, collection_id, user_id)
         if not col:
             return None
@@ -147,6 +159,7 @@ class CollectionService:
 
     @staticmethod
     def remove_recipe_from_collection(db: Session, collection_id: int, recipe_id: int, user_id: int) -> bool:
+        CollectionService._lock_notebook(db, user_id)
         col = CollectionService.get_collection_by_id(db, collection_id, user_id)
         if not col:
             return False
@@ -164,6 +177,29 @@ class CollectionService:
         return True
 
     @staticmethod
+    def unsave_notebook_recipes(db: Session, user_id: int, recipe_ids: list[int]) -> None:
+        CollectionService._lock_notebook(db, user_id)
+        collection_ids = select(CollectionDB.id).where(CollectionDB.user_id == user_id)
+        db.execute(
+            delete(CollectionRecipeDB).where(
+                CollectionRecipeDB.collection_id.in_(collection_ids),
+                CollectionRecipeDB.recipe_id.in_(recipe_ids),
+            )
+        )
+        db.execute(
+            delete(NotebookSavedRecipeDB).where(
+                NotebookSavedRecipeDB.user_id == user_id,
+                NotebookSavedRecipeDB.recipe_id.in_(recipe_ids),
+            )
+        )
+        db.commit()
+
+    @staticmethod
+    def _lock_notebook(db: Session, user_id: int) -> None:
+        # Keep collection deletion from restoring a save while a concurrent request removes it.
+        db.execute(select(UserDB.id).where(UserDB.id == user_id).with_for_update()).scalar_one_or_none()
+
+    @staticmethod
     def get_collection_ids_for_recipe(db: Session, user_id: int, recipe_id: int) -> Optional[List[int]]:
         recipe = db.query(RecipeDB).filter(RecipeDB.id == recipe_id).first()
         if not recipe:
@@ -178,19 +214,11 @@ class CollectionService:
         return [c[0] for c in cols]
 
     @staticmethod
-    def get_all_recipes_in_collections(db: Session, user_id: int) -> List[RecipeDB]:
-        recipes = db.query(RecipeDB).join(
-            CollectionRecipeDB, RecipeDB.id == CollectionRecipeDB.recipe_id
-        ).join(
+    def get_notebook_recipes(db: Session, user_id: int) -> List[RecipeDB]:
+        collection_recipe_ids = select(CollectionRecipeDB.recipe_id).join(
             CollectionDB, CollectionRecipeDB.collection_id == CollectionDB.id
-        ).filter(
-            CollectionDB.user_id == user_id
+        ).where(CollectionDB.user_id == user_id)
+        saved_recipe_ids = select(NotebookSavedRecipeDB.recipe_id).where(NotebookSavedRecipeDB.user_id == user_id)
+        return db.query(RecipeDB).filter(
+            RecipeDB.id.in_(collection_recipe_ids.union_all(saved_recipe_ids))
         ).order_by(RecipeDB.id.desc()).all()
-        
-        seen = set()
-        result = []
-        for r in recipes:
-            if r.id not in seen:
-                seen.add(r.id)
-                result.append(r)
-        return result

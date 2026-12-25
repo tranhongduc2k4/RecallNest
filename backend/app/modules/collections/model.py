@@ -31,3 +31,10 @@ class CollectionDB(Base):
     # Relationships
     user = relationship("UserDB", backref="collections")
     recipe_associations = relationship("CollectionRecipeDB", back_populates="collection", cascade="all, delete-orphan")
+
+
+class NotebookSavedRecipeDB(Base):
+    __tablename__ = "notebook_saved_recipes"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    recipe_id = Column(Integer, ForeignKey("recipes.id", ondelete="CASCADE"), primary_key=True, index=True)

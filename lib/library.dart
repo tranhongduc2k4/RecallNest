@@ -24,13 +24,45 @@ class _NotebookPageState extends State<NotebookPage> {
     '/collections',
   ];
   int section = 0;
+  bool selecting = false;
+  bool removing = false;
+  final selected = <int>{};
   late Future<List<Json>> data = fetch();
   Api get api => widget.api;
 
   Future<List<Json>> fetch() => api.get(endpoints[section]).then(rows);
   void reload() => setState(() {
     data = fetch();
+    data.ignore();
   });
+
+  Future<void> unsave() async {
+    if (removing || selected.isEmpty) return;
+    final ids = selected.toList();
+    if (!await confirm(context, 'Bỏ lưu ${ids.length} công thức?') ||
+        !mounted ||
+        section != 1) {
+      return;
+    }
+    setState(() => removing = true);
+    final success = await perform(
+      context,
+      () => api.call(
+        'POST',
+        '/collections/recipes/unsave',
+        body: {'recipe_ids': ids},
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      removing = false;
+      if (success) {
+        selecting = false;
+        selected.clear();
+        data = fetch()..ignore();
+      }
+    });
+  }
 
   Future<void> create() async {
     final name = await prompt(
@@ -46,7 +78,9 @@ class _NotebookPageState extends State<NotebookPage> {
         mounted) {
       setState(() {
         section = 2;
-        data = fetch();
+        selecting = false;
+        selected.clear();
+        data = fetch()..ignore();
       });
     }
   }
@@ -57,26 +91,46 @@ class _NotebookPageState extends State<NotebookPage> {
       title: const Text('Sổ tay ẩm thực'),
       actions: [
         IconButton(
+          tooltip: 'Gợi ý món bằng AI',
+          onPressed: removing
+              ? null
+              : () async {
+                  await open(context, AiPage(api: api));
+                  if (mounted) reload();
+                },
+          icon: const Icon(Icons.auto_awesome_outlined),
+        ),
+        IconButton(
           tooltip: 'Tạo bộ sưu tập',
-          onPressed: create,
+          onPressed: removing ? null : create,
           icon: const Icon(Icons.create_new_folder_outlined),
         ),
       ],
     ),
     body: Column(
       children: [
-        SegmentedButton<int>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: 0, label: Text('Của tôi')),
-            ButtonSegment(value: 1, label: Text('Đã lưu')),
-            ButtonSegment(value: 2, label: Text('Bộ sưu tập')),
-          ],
-          selected: {section},
-          onSelectionChanged: (value) => setState(() {
-            section = value.single;
-            data = fetch();
-          }),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: 0, label: Text('Của tôi')),
+                ButtonSegment(value: 1, label: Text('Đã lưu')),
+                ButtonSegment(value: 2, label: Text('Bộ sưu tập')),
+              ],
+              selected: {section},
+              onSelectionChanged: removing
+                  ? null
+                  : (value) => setState(() {
+                      section = value.single;
+                      selecting = false;
+                      selected.clear();
+                      data = fetch()..ignore();
+                    }),
+            ),
+          ),
         ),
         Expanded(
           child: Load(
@@ -93,7 +147,11 @@ class _NotebookPageState extends State<NotebookPage> {
                     for (final entry in entries)
                       Card(
                         child: ListTile(
-                          leading: const Icon(Icons.folder_outlined),
+                          leading: const CircleAvatar(
+                            backgroundColor: sage,
+                            foregroundColor: green,
+                            child: Icon(Icons.folder_outlined),
+                          ),
                           title: Text(label(entry['name'])),
                           subtitle: Text(
                             '${label(entry['recipe_count'], '0')} công thức',
@@ -111,9 +169,55 @@ class _NotebookPageState extends State<NotebookPage> {
                 );
               }
               if (section == 1) {
-                return RecipeGrid(
-                  recipes: entries,
-                  onOpen: (item) => openRecipe(context, api, item),
+                if (entries.isEmpty) {
+                  return const EmptyState('Bạn chưa lưu công thức nào.');
+                }
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('${entries.length} công thức'),
+                          TextButton(
+                            onPressed: removing
+                                ? null
+                                : () => setState(() {
+                                    selecting = !selecting;
+                                    selected.clear();
+                                  }),
+                            child: Text(selecting ? 'Hủy chọn' : 'Chọn món'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (selecting)
+                      FilledButton.tonalIcon(
+                        onPressed: removing || selected.isEmpty ? null : unsave,
+                        icon: const Icon(Icons.bookmark_remove_outlined),
+                        label: Text('Bỏ lưu (${selected.length})'),
+                      ),
+                    Expanded(
+                      child: RecipeGrid(
+                        recipes: entries,
+                        selected: selecting ? selected : null,
+                        onOpen: (item) async {
+                          if (removing) return;
+                          if (!selecting) {
+                            await openRecipe(context, api, item);
+                            if (mounted) reload();
+                            return;
+                          }
+                          final id = int.tryParse(label(item['id']));
+                          if (id == null) return;
+                          setState(() {
+                            if (!selected.add(id)) selected.remove(id);
+                          });
+                        },
+                      ),
+                    ),
+                  ],
                 );
               }
               if (entries.isEmpty) {
@@ -383,6 +487,10 @@ class _ProfilePageState extends State<ProfilePage> {
   late Future<Json> data = fetch();
   int reelType = 0;
   bool busy = false;
+  bool dark = false;
+  Future<List<Json>>? ownCollections;
+
+  Future<List<Json>> fetchCollections() => api.get('/collections').then(rows);
 
   Future<Json> fetch() async => object(
     await api.get(
@@ -407,11 +515,84 @@ class _ProfilePageState extends State<ProfilePage> {
     if (mounted && (success || busy)) setState(() => busy = false);
   }
 
+  Future<void> changeAvatar() async {
+    const pickPhoto = 'photo';
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Chọn ảnh đại diện'),
+                onTap: () => Navigator.pop(context, pickPhoto),
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final emoji in ['👨‍🍳', '👩‍🍳', '🍜', '🍳', '🥗'])
+                    OutlinedButton(
+                      onPressed: () => Navigator.pop(context, emoji),
+                      child: Text(emoji, style: const TextStyle(fontSize: 24)),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice != pickPhoto) {
+      await change(
+        () => api.call('PUT', '/auth/me/update', body: {'avatar': choice}),
+      );
+      return;
+    }
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 84,
+      );
+      if (file != null && mounted) {
+        await change(
+          () => api.upload(
+            'POST',
+            '/auth/me/avatar',
+            files: {
+              'file': [file],
+            },
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) showError(context, error);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => Theme(
+    data: dark
+        ? ThemeData(colorSchemeSeed: green, brightness: Brightness.dark)
+        : Theme.of(context),
+    child: Builder(builder: buildProfile),
+  );
+
+  Widget buildProfile(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(widget.userId == null ? 'Tài khoản' : 'Hồ sơ đầu bếp'),
       actions: [
+        if (widget.userId == null)
+          IconButton(
+            tooltip: dark ? 'Dùng nền sáng' : 'Dùng nền tối',
+            onPressed: () => setState(() => dark = !dark),
+            icon: Icon(
+              dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+            ),
+          ),
         if (widget.onSignOut case final signOut?)
           IconButton(
             tooltip: 'Đăng xuất',
@@ -436,37 +617,23 @@ class _ProfilePageState extends State<ProfilePage> {
             Center(
               child: InkWell(
                 borderRadius: BorderRadius.circular(44),
-                onTap: !own || busy
-                    ? null
-                    : () async {
-                        try {
-                          final file = await ImagePicker().pickImage(
-                            source: ImageSource.gallery,
-                            imageQuality: 84,
-                          );
-                          if (file != null && mounted) {
-                            await change(
-                              () => api.upload(
-                                'POST',
-                                '/auth/me/avatar',
-                                files: {
-                                  'file': [file],
-                                },
-                              ),
-                            );
-                          }
-                        } catch (error) {
-                          if (context.mounted) showError(context, error);
-                        }
-                      },
-                child: avatar(profile, size: 88),
+                onTap: !own || busy ? null : changeAvatar,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: sage, width: 2),
+                  ),
+                  child: avatar(profile, size: 88),
+                ),
               ),
             ),
             const SizedBox(height: 10),
             Text(
               nameOf(profile),
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall,
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700),
             ),
             Text(
               label(profile['handle'] ?? profile['username']),
@@ -593,33 +760,46 @@ class _ProfilePageState extends State<ProfilePage> {
                   onTap: () => openRecipe(context, api, recipe),
                 ),
             ],
-            if (!own && rows(profile['collections']).isNotEmpty) ...[
-              const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: Text('Bộ sưu tập'),
-              ),
-              for (final entry in rows(profile['collections']))
-                ListTile(
-                  leading: SizedBox.square(
-                    dimension: 42,
-                    child: media(imageOf(entry)),
+            if (id != null && own)
+              Align(
+                child: OutlinedButton.icon(
+                  onPressed: () => shareText(
+                    context,
+                    [nameOf(profile), ?shareLink('chef', id)].join('\n'),
                   ),
-                  title: Text(titleOf(entry)),
-                  subtitle: Text('${entry['count']} công thức'),
+                  icon: const Icon(Icons.share_outlined),
+                  label: const Text('Chia sẻ hồ sơ'),
                 ),
-            ],
+              ),
             const SizedBox(height: 16),
             SegmentedButton<int>(
               segments: const [
                 ButtonSegment(value: 0, label: Text('Reels')),
                 ButtonSegment(value: 1, label: Text('Đã thích')),
+                ButtonSegment(value: 2, label: Text('Bộ sưu tập')),
               ],
               selected: {reelType},
-              onSelectionChanged: (value) =>
-                  setState(() => reelType = value.single),
+              onSelectionChanged: (value) => setState(() {
+                reelType = value.single;
+                if (own && reelType == 2) {
+                  ownCollections = fetchCollections()..ignore();
+                }
+              }),
             ),
-            if (reels.isEmpty) const EmptyState('Chưa có video.'),
-            for (final reel in reels)
+            if (reelType == 2)
+              if (own)
+                Load<List<Json>>(
+                  future: ownCollections ??= fetchCollections(),
+                  retry: () => setState(() {
+                    ownCollections = fetchCollections()..ignore();
+                  }),
+                  builder: (entries) => collectionList(entries, editable: true),
+                )
+              else
+                collectionList(rows(profile['collections']), editable: false)
+            else if (reels.isEmpty)
+              const EmptyState('Chưa có video.'),
+            for (final reel in reelType == 2 ? const <Json>[] : reels)
               ListTile(
                 leading: SizedBox.square(
                   dimension: 44,
@@ -630,14 +810,53 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 title: Text(label(reel['caption'], 'Video')),
                 trailing: const Icon(Icons.play_arrow),
-                onTap: () =>
-                    open(context, ReelsPage(api: api, startsAt: reel['db_id'])),
+                onTap: () {
+                  final raw = label(reel['db_id'] ?? reel['id']);
+                  final reelId = int.tryParse(raw.replaceFirst('reel-', ''));
+                  if (reelId != null) {
+                    open(context, ReelsPage(api: api, startsAt: reelId));
+                  }
+                },
               ),
           ],
         );
       },
     ),
   );
+
+  Widget collectionList(List<Json> entries, {required bool editable}) {
+    if (entries.isEmpty) {
+      return const EmptyState('Chưa có bộ sưu tập nào.');
+    }
+    return Column(
+      children: [
+        for (final entry in entries)
+          ListTile(
+            leading: SizedBox.square(
+              dimension: 42,
+              child: media(imageOf(entry), placeholder: Icons.folder_outlined),
+            ),
+            title: Text(titleOf(entry)),
+            subtitle: Text(
+              '${label(entry['recipe_count'] ?? entry['count'], '0')} công thức',
+            ),
+            onTap: !editable || entry['id'] == null
+                ? null
+                : () async {
+                    await open(
+                      context,
+                      CollectionPage(api: api, id: entry['id']),
+                    );
+                    if (mounted) {
+                      setState(() {
+                        ownCollections = fetchCollections()..ignore();
+                      });
+                    }
+                  },
+          ),
+      ],
+    );
+  }
 }
 
 class PeoplePage extends StatefulWidget {
