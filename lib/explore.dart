@@ -374,6 +374,8 @@ class _SearchPageState extends State<SearchPage> {
                 query: {'q': term, 'page': '$page'},
               )
               .then(object);
+    // A rejected session can close this route before Load subscribes.
+    result?.ignore();
   });
 
   @override

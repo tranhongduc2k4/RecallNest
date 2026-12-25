@@ -4,9 +4,12 @@ import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
 
-const green = Color(0xff15845b);
-const ink = Color(0xff142a21);
-const canvas = Color(0xfff7f9f6);
+const green = Color(0xff236447);
+const ink = Color(0xff202e26);
+const canvas = Color(0xfff8f6ef);
+const linen = Color(0xfffffcf5);
+const sage = Color(0xffe2ebdd);
+const hairline = Color(0xffe4e2d6);
 
 String? shareLink(String kind, Object? id) {
   const configured = String.fromEnvironment('APP_BASE_URL');
@@ -57,12 +60,28 @@ Widget media(String url, {IconData placeholder = Icons.restaurant_menu}) {
   );
 }
 
-Widget avatar(Json user, {double size = 46}) => ClipOval(
-  child: SizedBox.square(
-    dimension: size,
-    child: media(label(user['avatar']), placeholder: Icons.person_outline),
-  ),
-);
+Widget avatar(Json user, {double size = 46}) {
+  final value = label(user['avatar']);
+  final isEmoji =
+      value.isNotEmpty && !(Uri.tryParse(value)?.hasScheme ?? false);
+  return ClipOval(
+    child: SizedBox.square(
+      dimension: size,
+      child: isEmoji
+          ? ColoredBox(
+              color: const Color(0xffe3eee6),
+              child: Center(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: TextStyle(fontSize: size * .48),
+                ),
+              ),
+            )
+          : media(value, placeholder: Icons.person_outline),
+    ),
+  );
+}
 
 void showError(BuildContext context, Object error) {
   if (!context.mounted) return;
@@ -245,10 +264,16 @@ class Load<T> extends StatelessWidget {
 }
 
 class RecipeGrid extends StatelessWidget {
-  const RecipeGrid({super.key, required this.recipes, required this.onOpen});
+  const RecipeGrid({
+    super.key,
+    required this.recipes,
+    required this.onOpen,
+    this.selected,
+  });
 
   final List<Json> recipes;
   final ValueChanged<Json> onOpen;
+  final Set<int>? selected;
 
   @override
   Widget build(BuildContext context) {
@@ -265,7 +290,31 @@ class RecipeGrid extends StatelessWidget {
         itemCount: recipes.length,
         itemBuilder: (context, index) {
           final recipe = recipes[index];
-          return RecipeCard(recipe: recipe, onTap: () => onOpen(recipe));
+          final card = RecipeCard(recipe: recipe, onTap: () => onOpen(recipe));
+          if (selected == null) return card;
+          final checked = selected!.contains(int.tryParse(label(recipe['id'])));
+          return Semantics(
+            selected: checked,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                card,
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: IgnorePointer(
+                    child: CircleAvatar(
+                      radius: 14,
+                      child: Icon(
+                        checked ? Icons.check : Icons.circle_outlined,
+                        size: 18,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
         },
       ),
     );
@@ -279,26 +328,64 @@ class RecipeCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: media(imageOf(recipe))),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(
-              titleOf(recipe),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w700),
+  Widget build(BuildContext context) {
+    final minutes = label(recipe['cook_time_minutes']);
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  media(imageOf(recipe)),
+                  if (minutes.isNotEmpty)
+                    Positioned(
+                      left: 8,
+                      bottom: 8,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: linen,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          child: Text(
+                            '$minutes phút',
+                            style: const TextStyle(
+                              color: ink,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              child: Text(
+                titleOf(recipe),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

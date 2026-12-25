@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -22,46 +24,81 @@ class RecallNest extends StatefulWidget {
 class _RecallNestState extends State<RecallNest> {
   late final Api api = widget.api ?? Api();
   late Future<Json?> session = api.restore();
+  final navigatorKey = GlobalKey<NavigatorState>();
+  late final StreamSubscription<void> expiredSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    expiredSubscription = api.sessionExpired.listen((_) => returnToSignIn());
+  }
+
+  void returnToSignIn() {
+    if (!mounted) return;
+    navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    setState(() {
+      session = Future.value(null);
+    });
+  }
 
   @override
   void dispose() {
+    unawaited(expiredSubscription.cancel());
     if (widget.api == null) api.close();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: navigatorKey,
     title: 'RecallNest',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(
         seedColor: green,
         primary: green,
-        surface: Colors.white,
+        surface: linen,
       ),
       scaffoldBackgroundColor: canvas,
       appBarTheme: const AppBarTheme(
         backgroundColor: canvas,
         foregroundColor: ink,
+        surfaceTintColor: Colors.transparent,
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: linen,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: sage,
+        height: 66,
+        labelTextStyle: WidgetStatePropertyAll(
+          TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: linen,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: hairline),
+        ),
       ),
       cardTheme: CardThemeData(
-        color: Colors.white,
+        color: linen,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: hairline),
+        ),
       ),
     ),
     builder: (context, child) {
       if (!kIsWeb) return child!;
       return ColoredBox(
-        color: const Color(0xffe8f1e9),
+        color: const Color(0xffe7e8df),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
+            constraints: const BoxConstraints(maxWidth: 560),
             child: child,
           ),
         ),
@@ -84,11 +121,7 @@ class _RecallNestState extends State<RecallNest> {
               profile: profile,
               onSignOut: () async {
                 await api.signOut();
-                if (mounted) {
-                  setState(() {
-                    session = Future.value(null);
-                  });
-                }
+                returnToSignIn();
               },
             ),
     ),
@@ -175,26 +208,32 @@ class _AuthPageState extends State<AuthPage> {
         padding: EdgeInsets.zero,
         children: [
           Container(
-            padding: const EdgeInsets.fromLTRB(24, 46, 24, 36),
+            margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            padding: const EdgeInsets.fromLTRB(26, 30, 26, 29),
             decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [Color(0xff133d30), green]),
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xff173b2c), Color(0xff326d50)],
+              ),
+              borderRadius: BorderRadius.all(Radius.circular(26)),
             ),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
                   Icons.restaurant_menu_rounded,
-                  color: Colors.white,
-                  size: 38,
+                  color: Color(0xfff4dfae),
+                  size: 32,
                 ),
                 SizedBox(height: 24),
                 Text(
                   'RecallNest',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 41,
-                    fontWeight: FontWeight.w800,
+                    fontFamily: 'serif',
+                    fontSize: 43,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 SizedBox(height: 6),

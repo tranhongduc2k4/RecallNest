@@ -60,11 +60,11 @@ Xem hướng dẫn cấu hình API và cơ sở dữ liệu trong [tài liệu b
 
 Mở thẻ **Reels** trên thanh điều hướng để vào bảng tin. Cấu hình Cloudinary trong backend để tải video lên.
 
-Trong **Khám phá**, chạm vào một món để xem công thức hoặc bấm **+** để đăng công thức mới. Cấu hình Cloudinary trong backend để tải ảnh công thức.
+Trong **Khám phá**, chạm vào ảnh món để mở bảng tin tại món đó, rồi chạm tên món để xem chi tiết. Bấm **+** để đăng công thức mới. Cấu hình Cloudinary trong backend để tải ảnh công thức.
 
-Mở thẻ **Sổ tay** trên thanh điều hướng để xem công thức đã tạo hoặc đã lưu và quản lý bộ sưu tập. Trong một công thức, chọn **Lưu** để thêm vào bộ sưu tập hoặc chạm vào tên đầu bếp để mở hồ sơ.
+Mở thẻ **Sổ tay** để xem công thức đã tạo hoặc đã lưu và quản lý bộ sưu tập. Trong **Đã lưu**, chọn **Chọn món** để bỏ lưu nhiều công thức một lần. Xóa một bộ sưu tập giữ các món của nó trong Sổ tay. Nếu nâng cấp một cơ sở dữ liệu RecallNest đã có, áp dụng migration `V4__notebook_saved_recipes.sql` trước khi bật phiên bản API mới.
 
-Trong **Khám phá**, chọn **Hôm nay nấu gì?** để mở gợi ý món bằng AI. Bạn có thể chụp hoặc chọn tối đa 5 ảnh (10 MB mỗi ảnh) hoặc nhập nguyên liệu, phân cách bằng dấu phẩy hay xuống dòng. Cấu hình `GEMINI_API_KEY` trong backend để chạy gợi ý. Luồng ảnh dùng mô hình YOLO có sẵn hoặc đường dẫn cấu hình qua `YOLO_MODEL_PATH`.
+Trong **Khám phá**, chọn **Hôm nay nấu gì?** để mở gợi ý món bằng AI. Bạn có thể chụp hoặc chọn tối đa 5 ảnh (10 MB mỗi ảnh) hoặc nhập nguyên liệu, phân cách bằng dấu phẩy hay xuống dòng. Cấu hình `GEMINI_API_KEY` trong backend để chạy gợi ý. Luồng ảnh dùng mô hình YOLO đi kèm hoặc model cục bộ như `best.pt` của FoodAIApp qua biến `YOLO_MODEL_PATH`. Với Docker, đường dẫn phải đọc được từ bên trong container. Thứ tự model Gemini lấy từ `GEMINI_MODELS` trong cấu hình mẫu.
 
 Trong **Khám phá**, chuyển sang **Đang theo dõi** để xem công thức từ những đầu bếp bạn theo dõi. Thanh tìm kiếm hỗ trợ tìm món theo tên hoặc nguyên liệu và tìm đầu bếp theo tên hoặc username.
 
@@ -74,4 +74,16 @@ Khi đăng Reels, chọn **Gắn công thức** để người xem mở món t�
 
 ## Đóng góp
 
-Nhóm có 5 thành viên. Mỗi commit ghi rõ tính năng hoặc thay đổi được bàn giao để cả nhóm dễ review và kiểm thử.
+Nhóm review và tích hợp theo thứ tự dưới đây. Mỗi thành viên tự tạo commit cho phần mình phụ trách.
+
+| Thứ tự | Thành viên | Phạm vi và tệp phụ trách |
+| --- | --- | --- |
+| 1 | `tranhongduc2k4` | Nền Flutter, xác thực và phiên hết hạn trong `lib/api.dart`, `lib/main.dart`, `test/auth_test.dart`. Điều phối migration và tích hợp. |
+| 2 | `LongDepTrai144` | Công thức và AI trong `lib/recipes.dart`, `test/recipe_test.dart`, `backend/app/modules/ai/`, `backend/app/integrations/gemini.py`, `backend/app/integrations/yolo.py`, `backend/app/core/config.py`, `backend/.env.example` và test AI. |
+| 3 | `trinhdanhthi161-coder` | Sổ tay, bộ sưu tập và hồ sơ trong `lib/library.dart`, `test/library_test.dart`, `backend/app/modules/collections/`, migration V4 và phần truy vấn trạng thái lưu trong `backend/app/modules/recipes/repositories/summary_repository.py`. |
+| 4 | `letantai281005` | Lưới Khám phá, bảng tin và tìm kiếm trong `lib/explore.dart`, `test/explore_test.dart`, phần Khám phá của `test/widget_test.dart` và hunk `get_explore_grid` trong `backend/app/modules/recipes/services/catalog_service.py`. |
+| 5 | `trananhtrungtbd-svg` | Reels và Thông báo trong `lib/reels.dart`, `test/reels_test.dart`, `test/notifications_test.dart`, `backend/app/modules/reels/service.py` và hunk `NotificationsPage.visit` ở cuối `lib/library.dart`. |
+
+Dùng `git add -p -- <tệp>` cho các tệp dùng chung. Trong `lib/explore.dart`, phần xử lý tác vụ khi phiên hết hạn thuộc thay đổi xác thực trước đó và phần lưới, bảng tin thuộc Khám phá. Trong `lib/library.dart`, `NotebookPage` và `ProfilePage` thuộc Sổ tay và Hồ sơ, còn `NotificationsPage.visit` thuộc Thông báo. Hàm `openRecipeComments` trong `lib/recipes.dart` tích hợp cùng Công thức trước Khám phá và Thông báo. Các thay đổi `RecipeGrid` và `avatar` trong `lib/ui.dart` đi cùng Sổ tay và Hồ sơ. Hunk kiểm thử giữ món sau khi xóa bộ sưu tập trong `backend/tests/integration/test_recipe_use_cases.py` đi cùng migration V4. Kiểm tra phần đã chọn bằng `git diff --cached` trước khi commit.
+
+Trong đợt chỉnh giao diện, `tranhongduc2k4` phụ trách màu sắc, đăng nhập và thanh điều hướng. `LongDepTrai144` phụ trách bố cục công thức và luồng AI. `trinhdanhthi161-coder` phụ trách Sổ tay và hồ sơ. `letantai281005` phụ trách thanh tìm kiếm, khối gợi ý món và bố cục Khám phá. `trananhtrungtbd-svg` phụ trách các nút đè lên video, bảng đăng Reels và điều hướng thông báo. Màu dùng chung, kiểu thẻ và avatar nằm trong `lib/ui.dart`.

@@ -30,8 +30,11 @@ class Api {
 
   final http.Client _client;
   final _storage = const FlutterSecureStorage();
+  final _sessionExpired = StreamController<void>.broadcast();
   static const _tokenKey = 'food_ai_token';
   String? _token;
+
+  Stream<void> get sessionExpired => _sessionExpired.stream;
 
   static String get baseUrl {
     const configured = String.fromEnvironment('API_BASE_URL');
@@ -68,8 +71,11 @@ class Api {
     try {
       return object(await get('/auth/me'));
     } on ApiException catch (error) {
-      if (error.status != 401 && error.status != 403) rethrow;
-      await signOut();
+      if (error.status == 403) {
+        await signOut();
+      } else if (error.status != 401) {
+        rethrow;
+      }
       return null;
     }
   }
@@ -147,7 +153,8 @@ class Api {
     Duration timeout = const Duration(seconds: 30),
   ]) async {
     request.headers['Accept'] = 'application/json';
-    if (_token case final token?) {
+    final token = _token;
+    if (token != null) {
       request.headers['Authorization'] = 'Bearer $token';
     }
     final http.Response response;
@@ -160,6 +167,23 @@ class Api {
       throw const ApiException('Máy chủ phản hồi quá chậm. Vui lòng thử lại.');
     } on http.ClientException {
       throw const ApiException('Không thể kết nối với máy chủ.');
+    }
+    if (response.statusCode == 401 && token != null && token == _token) {
+      _token = null;
+      try {
+        await _storage.delete(key: _tokenKey);
+      } catch (error) {
+        debugPrint(
+          'Không thể xóa phiên đã hết hạn khỏi bộ nhớ: ${error.runtimeType}',
+        );
+      }
+      if (_token == null && !_sessionExpired.isClosed) {
+        _sessionExpired.add(null);
+      }
+      throw const ApiException(
+        'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
+        401,
+      );
     }
     final Object? decoded;
     try {
@@ -187,5 +211,8 @@ class Api {
         : decoded;
   }
 
-  void close() => _client.close();
+  void close() {
+    _client.close();
+    unawaited(_sessionExpired.close());
+  }
 }

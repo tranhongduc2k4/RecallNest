@@ -94,6 +94,38 @@ void main() {
     expect(find.text('Bếp nhà'), findsOneWidget);
   });
 
+  testWidgets('Returns from a protected screen to sign-in on a 401', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({
+      'food_ai_token': 'expired-token',
+    });
+    final api = Api(
+      client: MockClient((request) async {
+        return switch (request.url.path) {
+          '/api/auth/me' => jsonResponse({'id': 1, 'username': 'bepnha'}),
+          '/api/search/recipes' => jsonResponse({
+            'message': 'Unauthorized',
+          }, 401),
+          _ => jsonResponse({'status': 'success', 'data': []}),
+        };
+      }),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(RecallNest(api: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tìm món ăn, nguyên liệu hoặc đầu bếp'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'bí');
+    await tester.tap(find.byTooltip('Tìm kiếm'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(FilledButton, 'Đăng nhập'), findsOneWidget);
+    expect(find.byTooltip('Tìm kiếm'), findsNothing);
+    expect(await const FlutterSecureStorage().readAll(), isEmpty);
+  });
+
   test('Clears rejected or signed-out sessions and preserves them on server errors', () async {
     var profileStatus = 200;
     final api = Api(
