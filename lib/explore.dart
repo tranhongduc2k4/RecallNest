@@ -89,44 +89,71 @@ class _ExplorePageState extends State<ExplorePage> {
     },
   );
 
+  String get greeting {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Chào buổi sáng ☀️';
+    if (hour < 18) return 'Chào buổi chiều 🌤️';
+    return 'Chào buổi tối 🌙';
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.white,
     appBar: AppBar(
+      backgroundColor: Colors.white,
       leadingWidth: 64,
       leading: InkWell(
         onTap: widget.openProfile,
         borderRadius: BorderRadius.circular(28),
-        child: Center(child: avatar(widget.profile, size: 42)),
+        child: Center(child: avatar(widget.profile, size: 44)),
       ),
+      titleSpacing: 4,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Chào bạn',
-            style: TextStyle(
-              color: green,
+          Text(
+            greeting,
+            style: const TextStyle(
+              color: Color(0xff888888),
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
             ),
           ),
           Text(
             nameOf(widget.profile),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
+            style: const TextStyle(
+              color: Color(0xff111111),
+              fontWeight: FontWeight.w800,
+              fontSize: 17,
+            ),
           ),
         ],
       ),
       actions: [
         Padding(
-          padding: const EdgeInsets.only(right: 10),
-          child: IconButton.filledTonal(
-            tooltip: 'Thông báo',
-            onPressed: () => open(
-              context,
-              NotificationsPage(api: api, userId: widget.profile['id']),
+          padding: const EdgeInsets.only(right: 12),
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              color: Color(0xfff5f6f8),
+              shape: BoxShape.circle,
             ),
-            icon: const Icon(Icons.notifications_none_rounded),
+            child: IconButton(
+              tooltip: 'Thông báo',
+              padding: EdgeInsets.zero,
+              onPressed: () => open(
+                context,
+                NotificationsPage(api: api, userId: widget.profile['id']),
+              ),
+              icon: const Icon(
+                Icons.notifications_none_rounded,
+                size: 22,
+                color: Color(0xff333333),
+              ),
+            ),
           ),
         ),
       ],
@@ -135,6 +162,7 @@ class _ExplorePageState extends State<ExplorePage> {
       tooltip: 'Đăng công thức',
       backgroundColor: green,
       foregroundColor: Colors.white,
+      elevation: 6,
       shape: const CircleBorder(),
       onPressed: () async {
         if (await open<bool>(context, RecipeEditor(api: api)) == true &&
@@ -142,83 +170,147 @@ class _ExplorePageState extends State<ExplorePage> {
           reload();
         }
       },
-      child: const Icon(Icons.add),
+      child: const Icon(Icons.add, size: 30),
     ),
     body: Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
           child: Material(
-            color: const Color(0xffeef3ec),
+            color: surfaceMuted,
             borderRadius: BorderRadius.circular(24),
             clipBehavior: Clip.antiAlias,
-            child: Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => open(context, SearchPage(api: api)),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 13,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.search_rounded, color: green),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Tìm món ăn, nguyên liệu hoặc đầu bếp',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+            child: SizedBox(
+              height: 46,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => open(context, SearchPage(api: api)),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 14),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.search_rounded,
+                              size: 20,
+                              color: Color(0xff666666),
                             ),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Tìm món ăn, nguyên liệu hoặc đầu bếp',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Color(0xff888888),
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Tooltip(
+                      message: 'Gợi ý món bằng AI',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => open(context, AiPage(api: api)),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
                           ),
-                        ],
+                          decoration: BoxDecoration(
+                            color: sage,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.camera_alt_outlined,
+                                size: 18,
+                                color: green,
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'AI Scan',
+                                style: TextStyle(
+                                  color: green,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Container(
+          decoration: const BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: Color(0xfff0f0f0), width: 1),
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              for (final item in [
+                (false, 'Cộng đồng'),
+                (true, 'Đang theo dõi'),
+              ]) ...[
+                InkWell(
+                  onTap: () => setState(() => following = item.$1),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: following == item.$1
+                              ? green
+                              : Colors.transparent,
+                          width: 3,
+                        ),
+                      ),
+                    ),
+                    child: Text(
+                      item.$2,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.3,
+                        color: following == item.$1
+                            ? const Color(0xff111111)
+                            : const Color(0xffbbbbbb),
                       ),
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 5),
-                  child: IconButton.filledTonal(
-                    tooltip: 'Gợi ý món bằng AI',
-                    onPressed: () => open(context, AiPage(api: api)),
-                    icon: const Icon(Icons.document_scanner_outlined),
-                  ),
-                ),
+                if (!item.$1) const SizedBox(width: 24),
               ],
-            ),
+            ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<bool>(
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                selectedBackgroundColor: sage,
-                selectedForegroundColor: green,
-                side: const BorderSide(color: hairline),
-              ),
-              segments: const [
-                ButtonSegment(value: false, label: Text('Cộng đồng')),
-                ButtonSegment(value: true, label: Text('Đang theo dõi')),
-              ],
-              selected: {following},
-              onSelectionChanged: (value) =>
-                  setState(() => following = value.single),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Expanded(
           child: following
               ? RecipeFeed(api: api, following: true)
               : RefreshIndicator(
+                  color: green,
                   onRefresh: reload,
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
                       FutureBuilder(
@@ -229,9 +321,12 @@ class _ExplorePageState extends State<ExplorePage> {
                               .where((url) => url.isNotEmpty);
                           return KitchenFeature(
                             image: photos.firstOrNull ?? '',
+                            badge: 'AI GỢI Ý BỮA ĂN HÔM NAY',
                             title: 'Hôm nay nấu gì?',
+                            subtitle:
+                                'Chạm để AI phân tích & gợi ý món ăn dinh dưỡng cân bằng cho gia đình!',
                             action: 'Khám phá gợi ý AI',
-                            icon: Icons.auto_awesome_outlined,
+                            icon: Icons.auto_awesome,
                             onTap: () => open(context, AiPage(api: api)),
                           );
                         },
@@ -243,41 +338,77 @@ class _ExplorePageState extends State<ExplorePage> {
                           chefs = fetchSection('/users/popular-chefs');
                         }),
                         (data) => SizedBox(
-                          height: 90,
+                          height: 88,
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             itemCount: data.length,
                             separatorBuilder: (_, _) =>
-                                const SizedBox(width: 12),
+                                const SizedBox(width: 14),
                             itemBuilder: (context, index) {
                               final chef = data[index];
+                              final isFollowed = chef['is_following'] == true;
                               return InkWell(
+                                borderRadius: BorderRadius.circular(12),
                                 onTap: () => open(
                                   context,
                                   ProfilePage(api: api, userId: chef['id']),
                                 ),
                                 child: SizedBox(
-                                  width: 76,
+                                  width: 66,
                                   child: Column(
                                     children: [
-                                      DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: sage,
-                                            width: 2,
+                                      Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          Container(
+                                            width: 60,
+                                            height: 60,
+                                            padding: const EdgeInsets.all(2),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: isFollowed
+                                                    ? green
+                                                    : const Color(0xffe0e0e0),
+                                                width: 2,
+                                              ),
+                                            ),
+                                            child: avatar(chef, size: 52),
                                           ),
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(3),
-                                          child: avatar(chef, size: 49),
-                                        ),
+                                          if (isFollowed)
+                                            Positioned(
+                                              right: -1,
+                                              bottom: -1,
+                                              child: Container(
+                                                width: 18,
+                                                height: 18,
+                                                decoration: BoxDecoration(
+                                                  color: green,
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(
+                                                    color: Colors.white,
+                                                    width: 1.5,
+                                                  ),
+                                                ),
+                                                child: const Icon(
+                                                  Icons.check,
+                                                  size: 11,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                       const SizedBox(height: 6),
                                       Text(
                                         nameOf(chef),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xff444444),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -294,16 +425,16 @@ class _ExplorePageState extends State<ExplorePage> {
                           trending = fetchTrending();
                         }),
                         (data) => SizedBox(
-                          height: 198,
+                          height: 220,
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             itemCount: data.length,
                             separatorBuilder: (_, _) =>
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 12),
                             itemBuilder: (context, index) {
                               final recipe = data[index];
                               return SizedBox(
-                                width: 172,
+                                width: 190,
                                 child: RecipeCard(
                                   recipe: recipe,
                                   imageFirst: true,
@@ -315,30 +446,72 @@ class _ExplorePageState extends State<ExplorePage> {
                         ),
                       ),
                       highlight(
-                        'Chủ đề',
+                        'Chủ đề hot',
                         tags,
                         () => setState(() {
                           tags = fetchSection('/tags/hot');
                         }),
-                        (data) => Wrap(
-                          spacing: 8,
-                          children: [
-                            ChoiceChip(
-                              label: const Text('Tất cả'),
-                              selected: tag.isEmpty,
-                              onSelected: (_) => setState(() => tag = ''),
-                            ),
-                            for (final entry in data)
-                              ChoiceChip(
-                                label: Text('#${entry['name']}'),
-                                selected: tag == entry['name'],
-                                onSelected: (_) =>
-                                    setState(() => tag = label(entry['name'])),
+                        (data) => SizedBox(
+                          height: 40,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  showCheckmark: false,
+                                  label: const Text('Tất cả'),
+                                  selected: tag.isEmpty,
+                                  selectedColor: green,
+                                  backgroundColor: sage,
+                                  side: BorderSide.none,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  labelStyle: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: tag.isEmpty
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: tag.isEmpty ? Colors.white : green,
+                                  ),
+                                  onSelected: (_) => setState(() => tag = ''),
+                                ),
                               ),
-                          ],
+                              for (final entry in data)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ChoiceChip(
+                                    showCheckmark: false,
+                                    label: Text('#${entry['name']}'),
+                                    selected: tag == entry['name'],
+                                    selectedColor: green,
+                                    backgroundColor: sage,
+                                    side: BorderSide.none,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    labelStyle: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: tag == entry['name']
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      color: tag == entry['name']
+                                          ? Colors.white
+                                          : green,
+                                    ),
+                                    onSelected: (_) => setState(
+                                      () => tag = tag == entry['name']
+                                          ? ''
+                                          : label(entry['name']),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
-                      const SectionHeading('Công thức cộng đồng'),
+                      const SectionHeading('Khám phá'),
                       RecipeFeed(
                         key: ValueKey((tag, generation)),
                         api: api,
@@ -361,11 +534,15 @@ class SectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 18, bottom: 10),
+    padding: const EdgeInsets.only(top: 16, bottom: 10),
     child: Text(
       text,
-      style: Theme.of(context).textTheme.titleLarge
-          ?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700),
+      style: const TextStyle(
+        fontSize: 15.5,
+        fontWeight: FontWeight.w900,
+        color: Color(0xff111111),
+        letterSpacing: 0.3,
+      ),
     ),
   );
 }
