@@ -11,9 +11,17 @@ import 'recipes.dart';
 import 'ui.dart';
 
 class ReelsPage extends StatefulWidget {
-  const ReelsPage({super.key, required this.api, this.startsAt});
+  const ReelsPage({
+    super.key,
+    required this.api,
+    this.startsAt,
+    this.openComments = false,
+    this.imagePicker,
+  });
   final Api api;
   final Object? startsAt;
+  final bool openComments;
+  final ImagePicker? imagePicker;
 
   @override
   State<ReelsPage> createState() => _ReelsPageState();
@@ -28,6 +36,8 @@ class _ReelsPageState extends State<ReelsPage> {
   bool hasMore = true;
   bool loading = false;
   bool showingUpload = false;
+  final followingByAuthor = <String, bool>{};
+  final updatingAuthors = <String>{};
 
   Future<List<Json>> fetch(int page) => widget.api
       .get('/reels', query: {'page': '$page', 'limit': '$limit'})
@@ -46,7 +56,23 @@ class _ReelsPageState extends State<ReelsPage> {
     page = 1;
     active = 0;
     initial = fetchFirst();
+    followingByAuthor.clear();
   });
+
+  Future<void> toggleFollow(Object id, bool following) async {
+    final key = id.toString();
+    if (updatingAuthors.contains(key)) return;
+    setState(() => updatingAuthors.add(key));
+    final updated = await perform(
+      context,
+      () => widget.api.call(following ? 'DELETE' : 'POST', '/users/$id/follow'),
+    );
+    if (!mounted) return;
+    setState(() {
+      updatingAuthors.remove(key);
+      if (updated) followingByAuthor[key] = !following;
+    });
+  }
 
   Future<void> loadMore() async {
     if (!hasMore || loading || widget.startsAt != null) return;
@@ -71,9 +97,14 @@ class _ReelsPageState extends State<ReelsPage> {
     if (showingUpload) return;
     setState(() => showingUpload = true);
     try {
-      final success = await open<bool>(
-        context,
-        ReelUploadPage(api: widget.api),
+      final success = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        isDismissible: false,
+        enableDrag: false,
+        builder: (_) =>
+            ReelUploadPage(api: widget.api, imagePicker: widget.imagePicker),
       );
       if (mounted && success == true) reset();
     } finally {
@@ -84,58 +115,114 @@ class _ReelsPageState extends State<ReelsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xff111915),
-    appBar: AppBar(
-      title: const Text('Reels'),
-      backgroundColor: const Color(0xff111915),
-      foregroundColor: Colors.white,
-      actions: [
-        if (widget.startsAt == null)
-          IconButton(
-            tooltip: 'Đăng video',
-            onPressed: upload,
-            icon: const Icon(Icons.video_call_outlined),
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        buildFeed(),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 8, 0),
+              child: Row(
+                children: [
+                  if (widget.startsAt != null)
+                    const BackButton(color: Colors.white),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: const Text(
+                        'Reels',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 23,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'serif',
+                          shadows: [
+                            Shadow(color: Colors.black87, blurRadius: 8),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (widget.startsAt == null)
+                    IconButton.filled(
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.black54,
+                        foregroundColor: Colors.white,
+                      ),
+                      tooltip: 'Đăng video',
+                      onPressed: upload,
+                      icon: const Icon(Icons.video_call_outlined),
+                    ),
+                  IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                      foregroundColor: Colors.white,
+                    ),
+                    tooltip: 'Làm mới',
+                    onPressed: reset,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+            ),
           ),
-        IconButton(
-          tooltip: 'Làm mới',
-          onPressed: reset,
-          icon: const Icon(Icons.refresh),
         ),
       ],
     ),
-    body: Load(
-      future: initial,
-      retry: reset,
-      builder: (first) {
-        final keys = <Object?>{};
-        final entries = [
-          ...first,
-          ...additional,
-        ].where((item) => keys.add(item['db_id'])).toList();
-        if (entries.isEmpty) {
-          return const Center(
-            child: Text(
-              'Chưa có video.',
-              style: TextStyle(color: Colors.white),
-            ),
-          );
-        }
-        return PageView.builder(
-          key: ObjectKey(initial),
-          scrollDirection: Axis.vertical,
-          itemCount: entries.length,
-          onPageChanged: (index) {
-            setState(() => active = index);
-            if (index >= entries.length - 2) unawaited(loadMore());
-          },
-          itemBuilder: (context, index) => ReelItem(
-            key: ValueKey(entries[index]['db_id']),
-            api: widget.api,
-            reel: entries[index],
-            active: !showingUpload && active == index,
-          ),
+  );
+
+  Widget buildFeed() => Load(
+    future: initial,
+    retry: reset,
+    builder: (first) {
+      final keys = <Object?>{};
+      final entries = [
+        ...first,
+        ...additional,
+      ].where((item) => keys.add(item['db_id'])).toList();
+      if (entries.isEmpty) {
+        return const Center(
+          child: Text('Chưa có video.', style: TextStyle(color: Colors.white)),
         );
-      },
-    ),
+      }
+      return PageView.builder(
+        key: ObjectKey(initial),
+        scrollDirection: Axis.vertical,
+        itemCount: entries.length,
+        onPageChanged: (index) {
+          setState(() => active = index);
+          if (index >= entries.length - 2) unawaited(loadMore());
+        },
+        itemBuilder: (context, index) {
+          final entry = entries[index];
+          final author = object(entry['author']);
+          final id = author['db_id'] ?? author['id'];
+          final key = id?.toString();
+          final following =
+              followingByAuthor[key] ?? (author['isFollowing'] == true);
+          return ReelItem(
+            key: ValueKey(entry['db_id']),
+            api: widget.api,
+            reel: entry,
+            active: !showingUpload && active == index,
+            initiallyShowComments:
+                widget.openComments && widget.startsAt != null,
+            followingAuthor: following,
+            toggleFollowAuthor:
+                id == null ||
+                    author['isSelf'] != false ||
+                    updatingAuthors.contains(key)
+                ? null
+                : () => toggleFollow(id, following),
+          );
+        },
+      );
+    },
   );
 }
 
@@ -145,10 +232,16 @@ class ReelItem extends StatefulWidget {
     required this.api,
     required this.reel,
     required this.active,
+    this.followingAuthor = false,
+    this.toggleFollowAuthor,
+    this.initiallyShowComments = false,
   });
   final Api api;
   final Json reel;
   final bool active;
+  final bool followingAuthor;
+  final VoidCallback? toggleFollowAuthor;
+  final bool initiallyShowComments;
 
   @override
   State<ReelItem> createState() => _ReelItemState();
@@ -167,6 +260,11 @@ class _ReelItemState extends State<ReelItem> {
   @override
   void initState() {
     super.initState();
+    if (widget.initiallyShowComments) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showComments();
+      });
+    }
     final uri = Uri.tryParse(label(reel['videoUrl']));
     if (uri != null && uri.hasScheme) {
       final video = VideoPlayerController.networkUrl(uri);
@@ -228,6 +326,26 @@ class _ReelItemState extends State<ReelItem> {
     }
   }
 
+  Future<void> showComments() => visit(
+    CommentsPage(
+      api: widget.api,
+      path: '$path/comments',
+      reels: true,
+      load: () => widget.api.get('$path/comments').then(rows),
+    ),
+  );
+
+  Future<void> toggleMute(VideoPlayerController video) async {
+    final next = !muted;
+    if (await perform(context, () async {
+          await video.setVolume(next ? 0 : 1);
+          return null;
+        }) &&
+        mounted) {
+      setState(() => muted = next);
+    }
+  }
+
   Future<void> like() async {
     if (busy) return;
     setState(() => busy = true);
@@ -264,6 +382,10 @@ class _ReelItemState extends State<ReelItem> {
     final recipe = object(reel['recipe']);
     final authorId = author['db_id'] ?? author['id'];
     final recipeId = recipe['id'];
+    final audio = label(
+      reel['musicTrack'],
+      author.isEmpty ? 'Âm thanh gốc' : 'Âm thanh gốc - ${nameOf(author)}',
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -280,8 +402,13 @@ class _ReelItemState extends State<ReelItem> {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.transparent, Color(0xb5000000)],
-              stops: [0.45, 1],
+              colors: [
+                Color(0x9c000000),
+                Colors.transparent,
+                Colors.transparent,
+                Color(0xb5000000),
+              ],
+              stops: [0, 0.22, 0.48, 1],
             ),
           ),
         ),
@@ -306,6 +433,23 @@ class _ReelItemState extends State<ReelItem> {
               style: TextStyle(color: Colors.white),
             ),
           ),
+        Positioned(
+          right: 12,
+          top: MediaQuery.paddingOf(context).top + 64,
+          child: IconButton.filled(
+            tooltip: muted ? 'Bật tiếng' : 'Tắt tiếng',
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.black54,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: Colors.black38,
+              disabledForegroundColor: Colors.white54,
+            ),
+            onPressed: ready && video != null ? () => toggleMute(video) : null,
+            icon: Icon(
+              muted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+            ),
+          ),
+        ),
         Positioned(
           left: 16,
           right: 76,
@@ -355,6 +499,21 @@ class _ReelItemState extends State<ReelItem> {
                   icon: const Icon(Icons.restaurant_menu),
                   label: const Text('Xem công thức'),
                 ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(Icons.music_note, size: 16, color: Colors.white),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      audio,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -363,23 +522,19 @@ class _ReelItemState extends State<ReelItem> {
           bottom: 18,
           child: Column(
             children: [
-              IconButton(
-                tooltip: 'Âm thanh',
-                color: Colors.white,
-                onPressed: ready && video != null
-                    ? () async {
-                        setState(() {
-                          muted = !muted;
-                          paused = false;
-                        });
-                        await video.setVolume(muted ? 0 : 1);
-                        if (mounted) await updatePlayback();
-                      }
-                    : null,
-                icon: Icon(
-                  muted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+              if (author['isSelf'] == false && authorId != null)
+                IconButton(
+                  tooltip: widget.followingAuthor
+                      ? 'Bỏ theo dõi tác giả'
+                      : 'Theo dõi tác giả',
+                  color: Colors.white,
+                  onPressed: widget.toggleFollowAuthor,
+                  icon: Icon(
+                    widget.followingAuthor
+                        ? Icons.person_remove_alt_1_outlined
+                        : Icons.person_add_alt_1_outlined,
+                  ),
                 ),
-              ),
               IconButton(
                 tooltip: 'Thích video',
                 color: reel['isLiked'] == true
@@ -400,14 +555,7 @@ class _ReelItemState extends State<ReelItem> {
                 tooltip: 'Bình luận',
                 color: Colors.white,
                 icon: const Icon(Icons.chat_bubble_outline),
-                onPressed: () => visit(
-                  CommentsPage(
-                    api: widget.api,
-                    path: '$path/comments',
-                    reels: true,
-                    load: () => widget.api.get('$path/comments').then(rows),
-                  ),
-                ),
+                onPressed: showComments,
               ),
               Text(
                 label(reel['commentsCount'], '0'),
@@ -450,6 +598,7 @@ class _ReelUploadPageState extends State<ReelUploadPage> {
   late final recipes = widget.api.get('/recipes/list').then(rows);
   String? recipeId;
   XFile? file;
+  String? uploadError;
   bool busy = false;
 
   @override
@@ -463,7 +612,12 @@ class _ReelUploadPageState extends State<ReelUploadPage> {
       final selected = await (widget.imagePicker ?? ImagePicker()).pickVideo(
         source: ImageSource.gallery,
       );
-      if (selected != null && mounted) setState(() => file = selected);
+      if (selected != null && mounted) {
+        setState(() {
+          file = selected;
+          uploadError = null;
+        });
+      }
     } catch (error) {
       if (mounted) showError(context, error);
     }
@@ -472,10 +626,12 @@ class _ReelUploadPageState extends State<ReelUploadPage> {
   Future<void> upload() async {
     final video = file;
     if (video == null || busy) return;
-    setState(() => busy = true);
-    final success = await perform(
-      context,
-      () => widget.api.upload(
+    setState(() {
+      busy = true;
+      uploadError = null;
+    });
+    try {
+      await widget.api.upload(
         'POST',
         '/reels/upload',
         files: {
@@ -485,69 +641,113 @@ class _ReelUploadPageState extends State<ReelUploadPage> {
           if (caption.text.trim().isNotEmpty) 'caption': caption.text.trim(),
           'recipe_id': ?recipeId,
         },
-      ),
-    );
-    if (!mounted) return;
-    if (success) {
-      Navigator.pop(context, true);
-    } else {
-      setState(() => busy = false);
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        busy = false;
+        uploadError = error is ApiException
+            ? error.message
+            : 'Không thể tải video. Vui lòng thử lại.';
+      });
     }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Đăng video')),
-    body: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        OutlinedButton.icon(
-          onPressed: busy ? null : choose,
-          icon: const Icon(Icons.video_library_outlined),
-          label: Text(file?.name ?? 'Chọn video'),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: caption,
-          maxLines: 3,
-          decoration: const InputDecoration(labelText: 'Mô tả video'),
-        ),
-        const SizedBox(height: 12),
-        FutureBuilder(
-          future: recipes,
-          builder: (context, snapshot) {
-            final entries = snapshot.data ?? [];
-            if (entries.isEmpty) return const SizedBox.shrink();
-            return DropdownButtonFormField<String>(
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Gắn công thức'),
-              items: [
-                const DropdownMenuItem(
-                  value: '',
-                  child: Text('Không gắn công thức'),
-                ),
-                for (final entry in entries)
-                  DropdownMenuItem(
-                    value: label(entry['id']),
+  Widget build(BuildContext context) => PopScope(
+    canPop: !busy,
+    child: AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Đóng bảng đăng video',
+                    onPressed: busy ? null : () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                  Expanded(
                     child: Text(
-                      titleOf(entry),
-                      overflow: TextOverflow.ellipsis,
+                      'Tạo video Reels',
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
-              ],
-              onChanged: busy
-                  ? null
-                  : (value) =>
-                        setState(() => recipeId = value == '' ? null : value),
-            );
-          },
+                ],
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: busy ? null : choose,
+                icon: const Icon(Icons.video_library_outlined),
+                label: Text(file?.name ?? 'Chọn video'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: caption,
+                enabled: !busy,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Mô tả video'),
+              ),
+              const SizedBox(height: 12),
+              FutureBuilder(
+                future: recipes,
+                builder: (context, snapshot) {
+                  final entries = snapshot.data ?? [];
+                  if (entries.isEmpty) return const SizedBox.shrink();
+                  return DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Gắn công thức',
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                        value: '',
+                        child: Text('Không gắn công thức'),
+                      ),
+                      for (final entry in entries)
+                        DropdownMenuItem(
+                          value: label(entry['id']),
+                          child: Text(
+                            titleOf(entry),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: busy
+                        ? null
+                        : (value) => setState(
+                            () => recipeId = value == '' ? null : value,
+                          ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              if (uploadError case final message?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    message,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              FilledButton(
+                onPressed: file == null || busy ? null : upload,
+                child: Text(busy ? 'Đang tải lên…' : 'Đăng video'),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: file == null || busy ? null : upload,
-          child: Text(busy ? 'Đang tải lên…' : 'Đăng video'),
-        ),
-      ],
+      ),
     ),
   );
 }

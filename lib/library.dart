@@ -999,11 +999,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
       if (!mounted) return;
       final id = item['reference_id'];
       if (id == null) return;
-      final page = switch (item['reference_type']) {
+      final reference = item['reference_type'];
+      final showComments = item['type'] == 'COMMENT';
+      if (showComments &&
+          (reference == 'recipe' ||
+              reference == 'comment' ||
+              reference == 'recipe_comment')) {
+        await openRecipeComments(context, api, id);
+        return;
+      }
+      final page = switch (reference) {
         'recipe' ||
         'comment' ||
         'recipe_comment' => RecipePage(api: api, id: id),
-        'reel' || 'reel_comment' => ReelsPage(api: api, startsAt: id),
+        'reel' || 'reel_comment' => ReelsPage(
+          api: api,
+          startsAt: id,
+          openComments: showComments,
+        ),
         'user' => ProfilePage(api: api, userId: id),
         _ => null,
       };

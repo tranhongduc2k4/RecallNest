@@ -71,7 +71,8 @@ class ReelService:
                         "db_id": reel.author.id,
                         "name": reel.author.full_name or reel.author.username,
                         "avatar": reel.author.avatar,
-                        "isFollowing": is_following
+                        "isFollowing": is_following,
+                        "isSelf": current_user is not None and reel.user_id == current_user.id,
                     },
                     "caption": reel.caption or "",
                     "videoUrl": reel.video_url,

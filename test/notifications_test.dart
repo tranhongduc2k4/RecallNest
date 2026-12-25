@@ -39,14 +39,16 @@ void main() {
       {
         'id': 1,
         'message': 'Có trả lời công thức',
-        'reference_type': 'comment',
+        'type': 'COMMENT',
+        'reference_type': 'recipe',
         'reference_id': 7,
         'is_read': false,
       },
       {
         'id': 2,
         'message': 'Có trả lời Reels',
-        'reference_type': 'reel_comment',
+        'type': 'COMMENT',
+        'reference_type': 'reel',
         'reference_id': 8,
         'is_read': true,
       },
@@ -73,9 +75,21 @@ void main() {
             notifications.removeWhere((item) => item['id'] == 1);
             return success({});
           case ('GET', '/api/recipes/7'):
-            return success({'id': 7, 'title': 'Canh bí'});
+            return success({
+              'id': 7,
+              'title': 'Canh bí',
+              'comments': [
+                {'id': 41, 'content': 'Bình luận canh bí'},
+              ],
+            });
           case ('GET', '/api/reels/8'):
             return success({'db_id': 8, 'caption': 'Video bí đỏ'});
+          case ('GET', '/api/reels/8/comments'):
+            return success([
+              {'id': 42, 'content': 'Bình luận video bí đỏ'},
+            ]);
+          case ('GET', '/api/auth/me'):
+            return success({'id': 4});
           case ('GET', '/api/users/9/profile'):
             return success({'id': 9, 'name': 'Đầu bếp Nhi'});
         }
@@ -89,8 +103,8 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final entry in {
-      'Có trả lời công thức': 'Canh bí',
-      'Có trả lời Reels': 'Video bí đỏ',
+      'Có trả lời công thức': 'Bình luận canh bí',
+      'Có trả lời Reels': 'Bình luận video bí đỏ',
       'Có người theo dõi mới': 'Đầu bếp Nhi',
     }.entries) {
       await tester.tap(find.text(entry.key));
@@ -98,6 +112,11 @@ void main() {
       expect(find.text(entry.value), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
+      if (entry.key == 'Có trả lời Reels') {
+        expect(find.text('Video bí đỏ'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
     }
     expect(markRequests, ['true']);
 
@@ -182,12 +201,13 @@ void main() {
     expect(find.text('Bếp Nhi'), findsOneWidget);
   });
 
-  testWidgets('Includes the selected recipe ID when uploading a reel', (
+  testWidgets('Publishes from the bottom sheet with the selected recipe', (
     tester,
   ) async {
     http.Request? upload;
     final api = Api(
       client: MockClient((request) async {
+        if (request.url.path == '/api/reels') return success([]);
         if (request.url.path == '/api/recipes/list') {
           return http.Response('[{"id":7,"title":"Canh bi"}]', 200);
         }
@@ -202,10 +222,14 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ReelUploadPage(api: api, imagePicker: TestReelPicker()),
+        home: ReelsPage(api: api, imagePicker: TestReelPicker()),
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Đăng video'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Tạo video Reels'), findsOneWidget);
     await tester.tap(find.text('Chọn video'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<String>));
@@ -215,6 +239,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Đăng video'));
     await tester.pumpAndSettle();
     expect(upload?.method, 'POST');
+    expect(find.byType(BottomSheet), findsNothing);
     expect(
       utf8.decode(upload!.bodyBytes),
       contains('name="recipe_id"\r\n\r\n7'),

@@ -27,8 +27,16 @@ void main() {
           case ('GET', '/api/reels'):
             return success([
               {'db_id': 1, 'caption': 'Cơm rang'},
-              {'db_id': 2, 'caption': 'Canh chua', 'likesCount': 0},
+              {
+                'db_id': 2,
+                'caption': 'Canh chua',
+                'musicTrack': 'Âm thanh gốc - Bếp nhà',
+                'likesCount': 0,
+                'author': {'db_id': 9, 'isSelf': false, 'isFollowing': false},
+              },
             ]);
+          case ('POST' || 'DELETE', '/api/users/9/follow'):
+            return success({});
           case ('POST', '/api/reels/2/like'):
             return success({'isLiked': true});
           case ('POST', '/api/reels/2/comments'):
@@ -50,11 +58,24 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: ReelsPage(api: api)));
     await tester.pumpAndSettle();
     expect(find.text('Cơm rang'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.text('Reels'), findsOneWidget);
 
     final feed = find.byType(PageView);
     await tester.drag(feed, const Offset(0, -450));
     await tester.pumpAndSettle();
     expect(find.text('Canh chua'), findsOneWidget);
+    expect(find.text('Âm thanh gốc - Bếp nhà'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byTooltip('Tắt tiếng')).dy,
+      lessThan(tester.getTopLeft(find.byTooltip('Thích video')).dy),
+    );
+
+    await tester.tap(find.byTooltip('Theo dõi tác giả'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Bỏ theo dõi tác giả'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Theo dõi tác giả'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Thích video'));
     await tester.pumpAndSettle();
@@ -71,6 +92,8 @@ void main() {
       requests,
       containsAllInOrder([
         'GET /api/reels',
+        'POST /api/users/9/follow',
+        'DELETE /api/users/9/follow',
         'POST /api/reels/2/like',
         'GET /api/reels/2/comments',
         'POST /api/reels/2/comments',
