@@ -4,12 +4,15 @@ import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
 
-const green = Color(0xff14734e);
-const ink = Color(0xff172a22);
-const canvas = Color(0xfff8faf6);
+const green = Color(0xff28a745);
+const greenDark = Color(0xff1e7e34);
+const ink = Color(0xff1a3a1a);
+const muted = Color(0xff64748b);
+const canvas = Color(0xffffffff);
 const linen = Color(0xffffffff);
-const sage = Color(0xffe1f0e4);
-const hairline = Color(0xffe2e9df);
+const surfaceMuted = Color(0xfff2f3f5);
+const sage = Color(0xffe8f5e9);
+const hairline = Color(0xffe8f0e8);
 
 String? shareLink(String kind, Object? id) {
   const configured = String.fromEnvironment('APP_BASE_URL');
@@ -71,6 +74,8 @@ class KitchenFeature extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.image = '',
+    this.badge = '',
+    this.subtitle = '',
   });
 
   final String title;
@@ -78,92 +83,153 @@ class KitchenFeature extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
   final String image;
+  final String badge;
+  final String subtitle;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: const Color(0xff174a38),
-    borderRadius: BorderRadius.circular(22),
-    clipBehavior: Clip.antiAlias,
-    child: Stack(
-      children: [
-        if (image.isNotEmpty)
-          Positioned.fill(child: ExcludeSemantics(child: media(image))),
-        const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Color(0xff123b2e),
-                  Color(0x99143e30),
-                  Color(0x55143e30),
-                ],
-                stops: [0, .57, 1],
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x2628a745),
+          blurRadius: 12,
+          offset: Offset(0, 4),
+        ),
+      ],
+    ),
+    child: Material(
+      color: const Color(0xff143219),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          if (image.isNotEmpty)
+            Positioned.fill(child: ExcludeSemantics(child: media(image))),
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xc2143219),
+                    Color(0x99143219),
+                    Color(0x88143219),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        if (image.isEmpty)
-          Positioned(
-            right: -13,
-            top: -9,
-            child: Icon(icon, size: 130, color: const Color(0x30c5eed3)),
-          ),
-        InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 17, 24, 17),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: 22, color: const Color(0xffc9f4d4)),
-                const SizedBox(height: 7),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    height: 1.13,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xffe2f3df),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            action,
+          if (image.isEmpty)
+            Positioned(
+              right: -12,
+              top: -8,
+              child: Icon(icon, size: 124, color: const Color(0x26ffffff)),
+            ),
+          InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (badge.isNotEmpty) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: green,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 13, color: Colors.white),
+                          const SizedBox(width: 5),
+                          Text(
+                            badge,
                             style: const TextStyle(
-                              color: ink,
-                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 17,
-                          color: ink,
-                        ),
-                      ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ] else ...[
+                    Icon(icon, size: 22, color: const Color(0xffbbf7d0)),
+                    const SizedBox(height: 6),
+                  ],
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w900,
+                      height: 1.2,
                     ),
                   ),
-                ),
-              ],
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xffe2e8f0),
+                        fontSize: 12.5,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 11),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.bolt_rounded, size: 16, color: green),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              action,
+                              style: const TextStyle(
+                                color: green,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 15,
+                            color: green,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }
@@ -446,9 +512,14 @@ class RecipeCard extends StatelessWidget {
     final minutes = label(recipe['cook_time_minutes']);
     final url = imageOf(recipe);
     if (imageFirst && url.isNotEmpty) {
+      final badgeText = label(recipe['badge']).trim();
+      final authorName = recipe['author'] is Json
+          ? nameOf(object(recipe['author']))
+          : label(recipe['author']);
       return Card(
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -458,26 +529,86 @@ class RecipeCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xd917281f)],
-                  stops: [.34, 1],
+                  colors: [
+                    Colors.transparent,
+                    Color(0x33000000),
+                    Color(0xd1000000),
+                  ],
+                  stops: [0, 0.45, 1],
                 ),
               ),
             ),
+            if (badgeText.isNotEmpty)
+              Positioned(
+                top: 10,
+                left: 10,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xffff7a45), Color(0xffff3d3d)],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.local_fire_department_rounded,
+                        size: 12,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        badgeText,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             InkWell(
               onTap: onTap,
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: Padding(
-                  padding: const EdgeInsets.all(9),
-                  child: Text(
-                    titleOf(recipe),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
-                    ),
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        titleOf(recipe),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          height: 1.2,
+                        ),
+                      ),
+                      if (authorName.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'bởi $authorName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xe6ffffff),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
