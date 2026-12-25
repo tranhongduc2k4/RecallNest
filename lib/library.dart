@@ -109,6 +109,28 @@ class _NotebookPageState extends State<NotebookPage> {
     ),
     body: Column(
       children: [
+        if (!selecting)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 3, 16, 10),
+            child: SizedBox(
+              width: double.infinity,
+              child: FutureBuilder(
+                future: data,
+                builder: (context, snapshot) => KitchenFeature(
+                  image:
+                      (snapshot.data ?? const <Json>[])
+                          .map(imageOf)
+                          .where((url) => url.isNotEmpty)
+                          .firstOrNull ??
+                      '',
+                  title: 'Gom món ngon của bạn',
+                  action: 'Tạo bộ sưu tập mới',
+                  icon: Icons.bookmark_add_outlined,
+                  onTap: removing ? null : create,
+                ),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           child: SizedBox(
@@ -141,31 +163,28 @@ class _NotebookPageState extends State<NotebookPage> {
                 if (entries.isEmpty) {
                   return const EmptyState('Bạn chưa có bộ sưu tập.');
                 }
-                return ListView(
-                  padding: const EdgeInsets.all(12),
-                  children: [
-                    for (final entry in entries)
-                      Card(
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            backgroundColor: sage,
-                            foregroundColor: green,
-                            child: Icon(Icons.folder_outlined),
-                          ),
-                          title: Text(label(entry['name'])),
-                          subtitle: Text(
-                            '${label(entry['recipe_count'], '0')} công thức',
-                          ),
-                          onTap: () async {
-                            await open(
-                              context,
-                              CollectionPage(api: api, id: entry['id']),
-                            );
-                            if (mounted) reload();
-                          },
-                        ),
-                      ),
-                  ],
+                return GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 215,
+                    mainAxisExtent: 126,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                  ),
+                  itemCount: entries.length,
+                  itemBuilder: (context, index) {
+                    final entry = entries[index];
+                    return _NotebookFolder(
+                      entry: entry,
+                      onTap: () async {
+                        await open(
+                          context,
+                          CollectionPage(api: api, id: entry['id']),
+                        );
+                        if (mounted) reload();
+                      },
+                    );
+                  },
                 );
               }
               if (section == 1) {
@@ -260,6 +279,72 @@ class _NotebookPageState extends State<NotebookPage> {
       ],
     ),
   );
+}
+
+class _NotebookFolder extends StatelessWidget {
+  const _NotebookFolder({required this.entry, required this.onTap});
+  final Json entry;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cover = imageOf(entry);
+    final photographed = cover.isNotEmpty;
+    return Card(
+      margin: EdgeInsets.zero,
+      color: sage,
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (photographed) ...[
+            media(cover),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x66182e25), Color(0xe51b2c22)],
+                ),
+              ),
+            ),
+          ],
+          InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.folder_outlined,
+                    color: photographed ? Colors.white : green,
+                  ),
+                  const Spacer(),
+                  Text(
+                    label(entry['name']),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: photographed ? Colors.white : ink,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    '${label(entry['recipe_count'], '0')} công thức',
+                    style: TextStyle(
+                      color: photographed ? Colors.white : green,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class CollectionPage extends StatefulWidget {
