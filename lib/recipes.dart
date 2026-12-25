@@ -139,13 +139,16 @@ class _RecipePageState extends State<RecipePage> {
             if (imageOf(data).isNotEmpty)
               ClipRRect(
                 borderRadius: BorderRadius.circular(22),
-                child: SizedBox(height: 240, child: media(imageOf(data))),
+                child: AspectRatio(
+                  aspectRatio: 1.58,
+                  child: media(imageOf(data)),
+                ),
               ),
             const SizedBox(height: 16),
             Text(
               titleOf(data),
               style: Theme.of(context).textTheme.headlineMedium
-                  ?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700),
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
             if (label(data['description']).isNotEmpty)
               Padding(
@@ -228,7 +231,7 @@ class _RecipePageState extends State<RecipePage> {
                   icon: const Icon(Icons.star_outline),
                   label: Text(label(data['ratings_avg'], '0')),
                 ),
-                OutlinedButton.icon(
+                FilledButton.tonalIcon(
                   onPressed: () async {
                     await open(
                       context,
@@ -258,36 +261,57 @@ class _RecipePageState extends State<RecipePage> {
                 ),
               ],
             ),
-            const _Heading('Nguyên liệu'),
-            for (final (index, ingredient) in ingredients.indexed)
-              CheckboxListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(recipeLine(ingredient)),
-                controlAffinity: ListTileControlAffinity.leading,
-                value: checkedIngredients.contains(index),
-                onChanged: (checked) => setState(() {
-                  if (checked == true) {
-                    checkedIngredients.add(index);
-                  } else {
-                    checkedIngredients.remove(index);
-                  }
-                }),
+            const _Heading('Nguyên liệu cần chuẩn bị'),
+            if (ingredients.isNotEmpty)
+              Card(
+                margin: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    for (final (index, ingredient) in ingredients.indexed) ...[
+                      if (index > 0)
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                      CheckboxListTile(
+                        dense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                        ),
+                        title: Text(recipeLine(ingredient)),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: checkedIngredients.contains(index),
+                        onChanged: (checked) => setState(() {
+                          if (checked == true) {
+                            checkedIngredients.add(index);
+                          } else {
+                            checkedIngredients.remove(index);
+                          }
+                        }),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            const _Heading('Cách làm'),
+            const _Heading('Các bước nấu'),
             for (final (index, step) in steps.indexed)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: CircleAvatar(child: Text('${index + 1}')),
-                title: Text(recipeLine(step)),
-                value: checkedSteps.contains(index),
-                onChanged: (checked) => setState(() {
-                  if (checked == true) {
-                    checkedSteps.add(index);
-                  } else {
-                    checkedSteps.remove(index);
-                  }
-                }),
+              Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: CheckboxListTile(
+                  contentPadding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+                  secondary: CircleAvatar(
+                    radius: 16,
+                    backgroundColor: sage,
+                    foregroundColor: green,
+                    child: Text('${index + 1}'),
+                  ),
+                  title: Text(recipeLine(step)),
+                  value: checkedSteps.contains(index),
+                  onChanged: (checked) => setState(() {
+                    if (checked == true) {
+                      checkedSteps.add(index);
+                    } else {
+                      checkedSteps.remove(index);
+                    }
+                  }),
+                ),
               ),
             const _Heading('Bình luận'),
             TextButton.icon(
