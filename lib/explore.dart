@@ -95,25 +95,47 @@ class _ExplorePageState extends State<ExplorePage> {
       leadingWidth: 64,
       leading: InkWell(
         onTap: widget.openProfile,
-        child: Center(child: avatar(widget.profile, size: 38)),
+        borderRadius: BorderRadius.circular(28),
+        child: Center(child: avatar(widget.profile, size: 42)),
       ),
-      title: Text(
-        nameOf(widget.profile),
-        style: const TextStyle(fontWeight: FontWeight.w700),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Chào bạn',
+            style: TextStyle(
+              color: green,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Text(
+            nameOf(widget.profile),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
+          ),
+        ],
       ),
       actions: [
-        IconButton(
-          tooltip: 'Thông báo',
-          onPressed: () => open(
-            context,
-            NotificationsPage(api: api, userId: widget.profile['id']),
+        Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: IconButton.filledTonal(
+            tooltip: 'Thông báo',
+            onPressed: () => open(
+              context,
+              NotificationsPage(api: api, userId: widget.profile['id']),
+            ),
+            icon: const Icon(Icons.notifications_none_rounded),
           ),
-          icon: const Icon(Icons.notifications_outlined),
         ),
       ],
     ),
     floatingActionButton: FloatingActionButton(
       tooltip: 'Đăng công thức',
+      backgroundColor: green,
+      foregroundColor: Colors.white,
+      shape: const CircleBorder(),
       onPressed: () async {
         if (await open<bool>(context, RecipeEditor(api: api)) == true &&
             mounted) {
@@ -126,32 +148,68 @@ class _ExplorePageState extends State<ExplorePage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => open(context, SearchPage(api: api)),
-              style: OutlinedButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                backgroundColor: linen,
-                foregroundColor: ink,
-                side: const BorderSide(color: hairline),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                minimumSize: const Size.fromHeight(50),
-              ),
-              icon: const Icon(Icons.search, color: green),
-              label: const Text('Tìm món ăn, nguyên liệu hoặc đầu bếp'),
+          child: Material(
+            color: const Color(0xffeef3ec),
+            borderRadius: BorderRadius.circular(24),
+            clipBehavior: Clip.antiAlias,
+            child: Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () => open(context, SearchPage(api: api)),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.search_rounded, color: green),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Tìm món ăn, nguyên liệu hoặc đầu bếp',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 5),
+                  child: IconButton.filledTonal(
+                    tooltip: 'Gợi ý món bằng AI',
+                    onPressed: () => open(context, AiPage(api: api)),
+                    icon: const Icon(Icons.document_scanner_outlined),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        SegmentedButton<bool>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: false, label: Text('Khám phá')),
-            ButtonSegment(value: true, label: Text('Đang theo dõi')),
-          ],
-          selected: {following},
-          onSelectionChanged: (value) =>
-              setState(() => following = value.single),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                selectedBackgroundColor: sage,
+                selectedForegroundColor: green,
+                side: const BorderSide(color: hairline),
+              ),
+              segments: const [
+                ButtonSegment(value: false, label: Text('Cộng đồng')),
+                ButtonSegment(value: true, label: Text('Đang theo dõi')),
+              ],
+              selected: {following},
+              onSelectionChanged: (value) =>
+                  setState(() => following = value.single),
+            ),
+          ),
         ),
         const SizedBox(height: 12),
         Expanded(
@@ -163,7 +221,21 @@ class _ExplorePageState extends State<ExplorePage> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-                      _MealBanner(onTap: () => open(context, AiPage(api: api))),
+                      FutureBuilder(
+                        future: trending,
+                        builder: (context, snapshot) {
+                          final photos = (snapshot.data?.data ?? const <Json>[])
+                              .map(imageOf)
+                              .where((url) => url.isNotEmpty);
+                          return KitchenFeature(
+                            image: photos.firstOrNull ?? '',
+                            title: 'Hôm nay nấu gì?',
+                            action: 'Khám phá gợi ý AI',
+                            icon: Icons.auto_awesome_outlined,
+                            onTap: () => open(context, AiPage(api: api)),
+                          );
+                        },
+                      ),
                       highlight(
                         'Đầu bếp nổi bật',
                         chefs,
@@ -188,7 +260,19 @@ class _ExplorePageState extends State<ExplorePage> {
                                   width: 76,
                                   child: Column(
                                     children: [
-                                      avatar(chef, size: 56),
+                                      DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: sage,
+                                            width: 2,
+                                          ),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(3),
+                                          child: avatar(chef, size: 49),
+                                        ),
+                                      ),
                                       const SizedBox(height: 6),
                                       Text(
                                         nameOf(chef),
@@ -210,7 +294,7 @@ class _ExplorePageState extends State<ExplorePage> {
                           trending = fetchTrending();
                         }),
                         (data) => SizedBox(
-                          height: 186,
+                          height: 198,
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             itemCount: data.length,
@@ -219,9 +303,10 @@ class _ExplorePageState extends State<ExplorePage> {
                             itemBuilder: (context, index) {
                               final recipe = data[index];
                               return SizedBox(
-                                width: 156,
+                                width: 172,
                                 child: RecipeCard(
                                   recipe: recipe,
+                                  imageFirst: true,
                                   onTap: () => openRecipe(context, api, recipe),
                                 ),
                               );
@@ -229,7 +314,6 @@ class _ExplorePageState extends State<ExplorePage> {
                           ),
                         ),
                       ),
-                      const SectionHeading('Công thức cộng đồng'),
                       highlight(
                         'Chủ đề',
                         tags,
@@ -254,6 +338,7 @@ class _ExplorePageState extends State<ExplorePage> {
                           ],
                         ),
                       ),
+                      const SectionHeading('Công thức cộng đồng'),
                       RecipeFeed(
                         key: ValueKey((tag, generation)),
                         api: api,
@@ -266,56 +351,6 @@ class _ExplorePageState extends State<ExplorePage> {
                 ),
         ),
       ],
-    ),
-  );
-}
-
-class _MealBanner extends StatelessWidget {
-  const _MealBanner({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: const Color(0xff1c4433),
-    borderRadius: BorderRadius.circular(20),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Hôm nay nấu gì?',
-                    style: TextStyle(
-                      fontFamily: 'serif',
-                      fontSize: 25,
-                      fontWeight: FontWeight.w700,
-                      color: linen,
-                    ),
-                  ),
-                  SizedBox(height: 5),
-                  Text(
-                    'Chụp ảnh hoặc nhập nguyên liệu để AI gợi ý món.',
-                    style: TextStyle(color: Color(0xffdae8d8), height: 1.3),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(width: 12),
-            CircleAvatar(
-              radius: 24,
-              backgroundColor: Color(0xfff4dfae),
-              foregroundColor: ink,
-              child: Icon(Icons.auto_awesome_outlined),
-            ),
-          ],
-        ),
-      ),
     ),
   );
 }
@@ -532,11 +567,13 @@ class _RecipeFeedState extends State<RecipeFeed> {
                 if (id == null) {
                   return RecipeCard(
                     recipe: item,
+                    imageFirst: true,
                     onTap: () => openRecipe(context, widget.api, item),
                   );
                 }
                 return RecipeCard(
                   recipe: item,
+                  imageFirst: true,
                   onTap: () => open(
                     context,
                     Scaffold(
