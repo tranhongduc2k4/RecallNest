@@ -17,7 +17,7 @@ void main() {
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(720, 1000);
+    tester.view.physicalSize = const Size(720, 1200);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final requests = <Uri>[];
@@ -35,12 +35,17 @@ void main() {
           '/api/tags/hot' => success([
             {'name': 'Món chay'},
           ]),
-          '/api/recipes/explore-feed' => success({
+          '/api/recipes/explore-grid' => success({
             'items': [
               if (uri.queryParameters['tag'] == 'Món chay')
                 {'id': 3, 'title': 'Đậu hũ sốt'}
               else
                 {'id': 4, 'title': 'Cơm trứng'},
+            ],
+          }),
+          '/api/recipes/explore-feed' => success({
+            'items': [
+              {'id': 3, 'title': 'Đậu hũ sốt'},
             ],
           }),
           '/api/recipes/following-feed' => success({
@@ -77,11 +82,20 @@ void main() {
     expect(find.text('Cơm trứng'), findsNothing);
     expect(
       requests
-          .where((uri) => uri.path == '/api/recipes/explore-feed')
+          .where((uri) => uri.path == '/api/recipes/explore-grid')
           .last
           .queryParameters['tag'],
       'Món chay',
     );
+    await tester.ensureVisible(find.text('Đậu hũ sốt'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đậu hũ sốt'));
+    await tester.pumpAndSettle();
+    expect(requests.last.path, '/api/recipes/explore-feed');
+    expect(requests.last.queryParameters['start_id'], '3');
+    expect(requests.last.queryParameters['tag'], 'Món chay');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Đang theo dõi'));
     await tester.pumpAndSettle();
@@ -90,6 +104,57 @@ void main() {
       (uri) => uri.path == '/api/recipes/following-feed',
     );
     expect(following.queryParameters, {'limit': '12'});
+  });
+
+  testWidgets('Retries only the failed highlight and keeps the feed visible', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    var tagsOffline = true;
+    final api = Api(
+      client: MockClient((request) async {
+        final path = request.url.path;
+        calls.add(path);
+        return switch (path) {
+          '/api/tags/hot' when tagsOffline => http.Response(
+            '{"detail":"Unavailable"}',
+            503,
+          ),
+          '/api/tags/hot' => success([
+            {'name': 'Món chay'},
+          ]),
+          '/api/recipes/explore-grid' => success({
+            'items': [
+              {'id': 3, 'title': 'Đậu hũ sốt'},
+            ],
+          }),
+          _ => success([]),
+        };
+      }),
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ExplorePage(
+          api: api,
+          profile: const {'full_name': 'Bếp nhà'},
+          openProfile: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Hôm nay nấu gì?'), findsOneWidget);
+    expect(find.text('Đậu hũ sốt'), findsOneWidget);
+    expect(find.text('Không thể tải mục này.'), findsOneWidget);
+    final previousCalls = calls.length;
+
+    tagsOffline = false;
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(calls.skip(previousCalls), ['/api/tags/hot']);
+    expect(find.text('#Món chay'), findsOneWidget);
+    expect(find.text('Đậu hũ sốt'), findsOneWidget);
   });
 
   testWidgets('Uses the cursor for the next page and stops at zero', (

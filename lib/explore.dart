@@ -25,19 +25,69 @@ class _ExplorePageState extends State<ExplorePage> {
   bool following = false;
   String tag = '';
   int generation = 0;
-  late Future<List<Object?>> highlights = fetchHighlights();
+  late Future<AsyncSnapshot<List<Json>>> chefs = fetchSection(
+    '/users/popular-chefs',
+  );
+  late Future<AsyncSnapshot<List<Json>>> trending = fetchTrending();
+  late Future<AsyncSnapshot<List<Json>>> tags = fetchSection('/tags/hot');
   Api get api => widget.api;
 
-  Future<List<Object?>> fetchHighlights() => Future.wait([
-    api.get('/users/popular-chefs'),
-    api.get('/recipes/trending', query: {'limit': '8'}),
-    api.get('/tags/hot'),
-  ]);
+  Future<AsyncSnapshot<List<Json>>> fetchTrending() =>
+      fetchSection('/recipes/trending', query: {'limit': '8'});
 
-  void reload() => setState(() {
-    highlights = fetchHighlights();
-    generation++;
-  });
+  Future<AsyncSnapshot<List<Json>>> fetchSection(
+    String path, {
+    Map<String, String>? query,
+  }) async {
+    try {
+      return AsyncSnapshot.withData(
+        ConnectionState.done,
+        rows(await api.get(path, query: query)),
+      );
+    } catch (error, stack) {
+      return AsyncSnapshot.withError(ConnectionState.done, error, stack);
+    }
+  }
+
+  Future<void> reload() async {
+    setState(() {
+      chefs = fetchSection('/users/popular-chefs');
+      trending = fetchTrending();
+      tags = fetchSection('/tags/hot');
+      generation++;
+    });
+    await Future.wait([chefs, trending, tags]);
+  }
+
+  Widget highlight(
+    String title,
+    Future<AsyncSnapshot<List<Json>>> future,
+    VoidCallback retry,
+    Widget Function(List<Json>) content,
+  ) => FutureBuilder(
+    future: future,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const SizedBox.shrink();
+      }
+      final result = snapshot.requireData;
+      if (result.hasError) {
+        return ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(title),
+          subtitle: const Text('Không thể tải mục này.'),
+          trailing: TextButton(onPressed: retry, child: const Text('Thử lại')),
+        );
+      }
+      final data = result.requireData;
+      return data.isEmpty
+          ? const SizedBox.shrink()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [SectionHeading(title), content(data)],
+            );
+    },
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -47,7 +97,10 @@ class _ExplorePageState extends State<ExplorePage> {
         onTap: widget.openProfile,
         child: Center(child: avatar(widget.profile, size: 38)),
       ),
-      title: Text(nameOf(widget.profile)),
+      title: Text(
+        nameOf(widget.profile),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
       actions: [
         IconButton(
           tooltip: 'Thông báo',
@@ -73,10 +126,21 @@ class _ExplorePageState extends State<ExplorePage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: OutlinedButton.icon(
-            onPressed: () => open(context, SearchPage(api: api)),
-            icon: const Icon(Icons.search),
-            label: const Text('Tìm món ăn, nguyên liệu hoặc đầu bếp'),
+          child: SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => open(context, SearchPage(api: api)),
+              style: OutlinedButton.styleFrom(
+                alignment: Alignment.centerLeft,
+                backgroundColor: linen,
+                foregroundColor: ink,
+                side: const BorderSide(color: hairline),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                minimumSize: const Size.fromHeight(50),
+              ),
+              icon: const Icon(Icons.search, color: green),
+              label: const Text('Tìm món ăn, nguyên liệu hoặc đầu bếp'),
+            ),
           ),
         ),
         SegmentedButton<bool>(
@@ -93,127 +157,165 @@ class _ExplorePageState extends State<ExplorePage> {
         Expanded(
           child: following
               ? RecipeFeed(api: api, following: true)
-              : Load(
-                  future: highlights,
-                  retry: reload,
-                  builder: (data) => RefreshIndicator(
-                    onRefresh: () async {
-                      reload();
-                      await highlights.catchError((Object _) => <Object?>[]);
-                    },
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      children: [
-                        Card(
-                          color: const Color(0xffddefe3),
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            leading: const Icon(
-                              Icons.auto_awesome,
-                              color: green,
-                            ),
-                            title: const Text('Hôm nay nấu gì?'),
-                            subtitle: const Text(
-                              'Chụp nguyên liệu hoặc nhập những gì bạn đang có',
-                            ),
-                            trailing: const Icon(Icons.arrow_forward),
-                            onTap: () => open(context, AiPage(api: api)),
-                          ),
-                        ),
-                        if (rows(data[0]).isNotEmpty) ...[
-                          const SectionHeading('Đầu bếp nổi bật'),
-                          SizedBox(
-                            height: 90,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: rows(data[0]).length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(width: 12),
-                              itemBuilder: (context, index) {
-                                final chef = rows(data[0])[index];
-                                return InkWell(
-                                  onTap: () => open(
-                                    context,
-                                    ProfilePage(api: api, userId: chef['id']),
-                                  ),
-                                  child: SizedBox(
-                                    width: 76,
-                                    child: Column(
-                                      children: [
-                                        avatar(chef, size: 56),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          nameOf(chef),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                        if (rows(data[1]).isNotEmpty) ...[
-                          const SectionHeading('Công thức thịnh hành'),
-                          SizedBox(
-                            height: 186,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: rows(data[1]).length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(width: 10),
-                              itemBuilder: (context, index) {
-                                final recipe = rows(data[1])[index];
-                                return SizedBox(
-                                  width: 156,
-                                  child: RecipeCard(
-                                    recipe: recipe,
-                                    onTap: () =>
-                                        openRecipe(context, api, recipe),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                        const SectionHeading('Công thức cộng đồng'),
-                        if (rows(data[2]).isNotEmpty)
-                          Wrap(
-                            spacing: 8,
-                            children: [
-                              ChoiceChip(
-                                label: const Text('Tất cả'),
-                                selected: tag.isEmpty,
-                                onSelected: (_) => setState(() => tag = ''),
-                              ),
-                              for (final entry in rows(data[2]))
-                                ChoiceChip(
-                                  label: Text('#${entry['name']}'),
-                                  selected: tag == entry['name'],
-                                  onSelected: (_) => setState(
-                                    () => tag = label(entry['name']),
+              : RefreshIndicator(
+                  onRefresh: reload,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      _MealBanner(onTap: () => open(context, AiPage(api: api))),
+                      highlight(
+                        'Đầu bếp nổi bật',
+                        chefs,
+                        () => setState(() {
+                          chefs = fetchSection('/users/popular-chefs');
+                        }),
+                        (data) => SizedBox(
+                          height: 90,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: data.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 12),
+                            itemBuilder: (context, index) {
+                              final chef = data[index];
+                              return InkWell(
+                                onTap: () => open(
+                                  context,
+                                  ProfilePage(api: api, userId: chef['id']),
+                                ),
+                                child: SizedBox(
+                                  width: 76,
+                                  child: Column(
+                                    children: [
+                                      avatar(chef, size: 56),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        nameOf(chef),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
                                   ),
                                 ),
-                            ],
+                              );
+                            },
                           ),
-                        RecipeFeed(
-                          key: ValueKey((tag, generation)),
-                          api: api,
-                          tag: tag,
-                          embedded: true,
                         ),
-                      ],
-                    ),
+                      ),
+                      highlight(
+                        'Công thức thịnh hành',
+                        trending,
+                        () => setState(() {
+                          trending = fetchTrending();
+                        }),
+                        (data) => SizedBox(
+                          height: 186,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: data.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 10),
+                            itemBuilder: (context, index) {
+                              final recipe = data[index];
+                              return SizedBox(
+                                width: 156,
+                                child: RecipeCard(
+                                  recipe: recipe,
+                                  onTap: () => openRecipe(context, api, recipe),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      const SectionHeading('Công thức cộng đồng'),
+                      highlight(
+                        'Chủ đề',
+                        tags,
+                        () => setState(() {
+                          tags = fetchSection('/tags/hot');
+                        }),
+                        (data) => Wrap(
+                          spacing: 8,
+                          children: [
+                            ChoiceChip(
+                              label: const Text('Tất cả'),
+                              selected: tag.isEmpty,
+                              onSelected: (_) => setState(() => tag = ''),
+                            ),
+                            for (final entry in data)
+                              ChoiceChip(
+                                label: Text('#${entry['name']}'),
+                                selected: tag == entry['name'],
+                                onSelected: (_) =>
+                                    setState(() => tag = label(entry['name'])),
+                              ),
+                          ],
+                        ),
+                      ),
+                      RecipeFeed(
+                        key: ValueKey((tag, generation)),
+                        api: api,
+                        tag: tag,
+                        embedded: true,
+                        gallery: true,
+                      ),
+                    ],
                   ),
                 ),
         ),
       ],
+    ),
+  );
+}
+
+class _MealBanner extends StatelessWidget {
+  const _MealBanner({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xff1c4433),
+    borderRadius: BorderRadius.circular(20),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Hôm nay nấu gì?',
+                    style: TextStyle(
+                      fontFamily: 'serif',
+                      fontSize: 25,
+                      fontWeight: FontWeight.w700,
+                      color: linen,
+                    ),
+                  ),
+                  SizedBox(height: 5),
+                  Text(
+                    'Chụp ảnh hoặc nhập nguyên liệu để AI gợi ý món.',
+                    style: TextStyle(color: Color(0xffdae8d8), height: 1.3),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: 12),
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: Color(0xfff4dfae),
+              foregroundColor: ink,
+              child: Icon(Icons.auto_awesome_outlined),
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -228,7 +330,7 @@ class SectionHeading extends StatelessWidget {
     child: Text(
       text,
       style: Theme.of(context).textTheme.titleLarge
-          ?.copyWith(fontWeight: FontWeight.w700),
+          ?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700),
     ),
   );
 }
@@ -240,31 +342,41 @@ class RecipeFeed extends StatefulWidget {
     this.following = false,
     this.tag = '',
     this.embedded = false,
+    this.gallery = false,
+    this.startId,
   });
 
   final Api api;
   final bool following;
   final String tag;
   final bool embedded;
+  final bool gallery;
+  final int? startId;
 
   @override
   State<RecipeFeed> createState() => _RecipeFeedState();
 }
 
 class _RecipeFeedState extends State<RecipeFeed> {
-  late Future<Json> first = fetch();
+  late Future<Json> first = fetch(widget.startId);
   List<Json> extra = [];
   int? cursor;
   bool hasLoadedMore = false;
   bool loading = false;
+  final favoriteByRecipe = <Object, bool>{};
+  final updatingFavorites = <Object>{};
 
   Future<Json> fetch([int? cursor]) async => object(
     await widget.api.get(
-      widget.following ? '/recipes/following-feed' : '/recipes/explore-feed',
+      widget.gallery
+          ? '/recipes/explore-grid'
+          : widget.following
+          ? '/recipes/following-feed'
+          : '/recipes/explore-feed',
       query: {
-        'limit': '12',
+        'limit': widget.gallery ? '18' : '12',
         if (widget.tag.isNotEmpty) 'tag': widget.tag,
-        if (cursor != null) 'start_id': '$cursor',
+        if (cursor != null) (widget.gallery ? 'cursor' : 'start_id'): '$cursor',
       },
     ),
   );
@@ -272,6 +384,98 @@ class _RecipeFeedState extends State<RecipeFeed> {
   int? nextCursor(Object? value) {
     final parsed = int.tryParse(label(value));
     return parsed != null && parsed > 0 ? parsed : null;
+  }
+
+  Future<void> toggleFavorite(Object id, bool favorite) async {
+    if (!updatingFavorites.add(id)) return;
+    setState(() {});
+    final success = await perform(
+      context,
+      () => widget.api.call(
+        favorite ? 'DELETE' : 'POST',
+        '/recipes/$id/favorite',
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      updatingFavorites.remove(id);
+      if (success) favoriteByRecipe[id] = !favorite;
+    });
+  }
+
+  Widget feedCard(Json item) {
+    final api = widget.api;
+    final author = object(item['author']);
+    final id = item['id'];
+    final initialFavorite = item['is_favorited'] == true;
+    final favorite = favoriteByRecipe[id] ?? initialFavorite;
+    final likes = int.tryParse(label(item['favorites_count'])) ?? 0;
+    final count = favorite == initialFavorite
+        ? likes
+        : (likes + (favorite ? 1 : -1)).clamp(0, 1 << 30);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (author['id'] != null)
+            ListTile(
+              leading: avatar(author),
+              title: Text(nameOf(author)),
+              subtitle: Text(label(author['handle'])),
+              onTap: () =>
+                  open(context, ProfilePage(api: api, userId: author['id'])),
+            ),
+          if (imageOf(item).isNotEmpty)
+            InkWell(
+              onTap: () => openRecipe(context, api, item),
+              child: SizedBox(height: 220, child: media(imageOf(item))),
+            ),
+          ListTile(
+            title: Text(titleOf(item)),
+            subtitle: label(item['description']).isEmpty
+                ? null
+                : Text(
+                    label(item['description']),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
+                  ),
+            onTap: () => openRecipe(context, api, item),
+          ),
+          if (id != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: updatingFavorites.contains(id)
+                        ? null
+                        : () => toggleFavorite(id, favorite),
+                    icon: Icon(
+                      favorite ? Icons.favorite : Icons.favorite_border,
+                    ),
+                    label: Text('$count'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => openRecipeComments(context, api, id),
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: Text(label(item['comments_count'], '0')),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Lưu công thức',
+                    onPressed: () => open(
+                      context,
+                      SaveToCollectionPage(api: api, recipeId: id),
+                    ),
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> more(int next) async {
@@ -299,7 +503,7 @@ class _RecipeFeedState extends State<RecipeFeed> {
   Widget build(BuildContext context) => Load(
     future: first,
     retry: () => setState(() {
-      first = fetch();
+      first = fetch(widget.startId);
     }),
     builder: (data) {
       final seen = <Object>{};
@@ -307,29 +511,56 @@ class _RecipeFeedState extends State<RecipeFeed> {
           .where((recipe) => recipe['id'] == null || seen.add(recipe['id']))
           .toList();
       final next = hasLoadedMore ? cursor : nextCursor(data['next_cursor']);
-      final grid = GridView.builder(
-        shrinkWrap: widget.embedded,
-        physics: widget.embedded ? const NeverScrollableScrollPhysics() : null,
-        padding: widget.embedded
-            ? const EdgeInsets.symmetric(vertical: 10)
-            : const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          mainAxisExtent: 190,
-        ),
-        itemCount: recipes.length,
-        itemBuilder: (context, index) => RecipeCard(
-          recipe: recipes[index],
-          onTap: () => openRecipe(context, widget.api, recipes[index]),
-        ),
-      );
+      final content = widget.gallery
+          ? GridView.builder(
+              shrinkWrap: widget.embedded,
+              physics: widget.embedded
+                  ? const NeverScrollableScrollPhysics()
+                  : null,
+              padding: widget.embedded
+                  ? const EdgeInsets.symmetric(vertical: 10)
+                  : const EdgeInsets.all(16),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+              ),
+              itemCount: recipes.length,
+              itemBuilder: (context, index) {
+                final item = recipes[index];
+                final id = int.tryParse(label(item['id']));
+                if (id == null) {
+                  return RecipeCard(
+                    recipe: item,
+                    onTap: () => openRecipe(context, widget.api, item),
+                  );
+                }
+                return RecipeCard(
+                  recipe: item,
+                  onTap: () => open(
+                    context,
+                    Scaffold(
+                      appBar: AppBar(title: const Text('Khám phá')),
+                      body: RecipeFeed(
+                        api: widget.api,
+                        tag: widget.tag,
+                        startId: id,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: recipes.length,
+              itemBuilder: (context, index) => feedCard(recipes[index]),
+            );
       if (recipes.isEmpty) return const EmptyState('Chưa có công thức.');
       return Column(
         mainAxisSize: widget.embedded ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          if (widget.embedded) grid else Expanded(child: grid),
+          if (widget.embedded) content else Expanded(child: content),
           if (next != null)
             TextButton(
               onPressed: loading ? null : () => more(next),

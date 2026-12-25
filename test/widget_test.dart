@@ -30,7 +30,7 @@ void main() {
           'username': 'bepnha',
           'full_name': 'Bếp nhà',
         },
-        '/api/recipes/explore-feed' => {
+        '/api/recipes/explore-grid' => {
           'status': 'success',
           'data': {
             'items': [
@@ -56,7 +56,7 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
 
-    expect(requested, contains('/api/recipes/explore-feed'));
+    expect(requested, contains('/api/recipes/explore-grid'));
     expect(loginRequest?.method, 'POST');
     expect(loginRequest?.bodyFields, {
       'username': 'bepnha',

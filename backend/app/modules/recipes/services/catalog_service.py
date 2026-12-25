@@ -166,6 +166,7 @@ class RecipeCatalogService:
             result_list = [
                 {
                     "id": r.id,
+                    "title": r.recipe_name,
                     "image": r.image_url or "https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=500"
                 }
                 for r in recipes
