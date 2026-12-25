@@ -95,11 +95,22 @@ class _RecallNestState extends State<RecallNest> {
     builder: (context, child) {
       if (!kIsWeb) return child!;
       return ColoredBox(
-        color: const Color(0xffe7e8df),
+        color: const Color(0xffe8f0e9),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
-            child: child,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x14254b37),
+                    blurRadius: 36,
+                    spreadRadius: 4,
+                  ),
+                ],
+              ),
+              child: child,
+            ),
           ),
         ),
       );
